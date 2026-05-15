@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Rainy Kids — ระบบจัดการเอกสาร</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+@media print {
+  body * { visibility: hidden !important; }
+  #pdfPrintArea, #pdfPrintArea * { visibility: visible !important; }
+  #pdfPrintArea {
+    position: fixed !important; top: 0; left: 0;
+    width: 210mm; padding: 14mm 14mm 14mm 14mm;
+    background: #fff !important; z-index: 9999;
+    font-family: 'Sarabun', sans-serif;
+    font-size: 11pt; line-height: 1.6; color: #0A2540 !important;
+  }
+  #pdfPrintArea .pdf-paper { box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; }
+  #pdfPrintArea .pdf-title-box { background: #0073E6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #pdfPrintArea .pdf-sec-hd { background: #0073E6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #pdfPrintArea .r-ok { background: #E6F2FF !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #pdfPrintArea .r-late { background: #FDEDEC !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #pdfPrintArea .r-sus { background: #FFF8DC !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #pdfPrintArea .pdf-rec { background: #FFF8DC !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #pdfPrintArea .pi-cell { background: #E6F2FF !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #pdfActionBar, #lineCopied, .spacer, .view-top { display: none !important; }
+}
+/* ══ TOKENS ══ */
+:root{
+  --b1:#0073E6; --b2:#8BC7FA; --b3:#E6F2FF; --b4:#D0E8FF;
+  --y1:#FFD54D; --y2:#FFF8DC; --y3:#FFF3B0;
+  --r1:#E84040; --r2:#FDEDEC;
+  --g1:#1E9E6B; --g2:#E6FAF3;
+  --text1:#0A2540; --text2:#3D5A80; --text3:#7B9AB2;
+  --bg:#EAF4FF; --card:#fff;
+  --rad:14px; --rad-sm:8px;
+  --shadow:0 2px 16px rgba(0,115,230,.09);
+  --glow:0 0 24px rgba(0,115,230,.18);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text1);font-size:15px;line-height:1.55;}
+
+/* ══ PRINT ══ */
+
+  body{background:#fff!important;}
+  .pdf-paper{box-shadow:none!important;border:none!important;margin:0!important;padding:16mm!important;}
+  .pdf-sec-hd{background:#0073E6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .pdf-title-box{background:#0073E6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .badge-result{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .pi-cell{background:#E6F2FF!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .pdf-rec{background:#FFF8DC!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+}
+
+/* ══ LAYOUT ══ */
+.page-wrap{max-width:430px;margin:0 auto;min-height:100vh;}
+
+/* ══ TOP BAR ══ */
+.topbar{background:var(--b1);padding:13px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20;box-shadow:var(--glow);}
+.topbar-logo{font-size:22px;}
+.topbar-title{color:#fff;font-size:16px;font-weight:600;flex:1;}
+.btn-top{background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:var(--rad-sm);padding:7px 13px;font-family:Sarabun;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;}
+.btn-top:active{opacity:.82;}
+
+/* ══ CHILD BANNER ══ */
+.child-banner{background:var(--card);margin:12px 12px 0;border-radius:var(--rad);border:1px solid var(--b4);padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow);}
+.child-ava{width:44px;height:44px;border-radius:50%;background:var(--b3);color:var(--b1);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;flex-shrink:0;}
+.child-name{font-size:15px;font-weight:600;color:var(--text1);}
+.child-sub{font-size:12px;color:var(--text3);margin-top:2px;}
+.auto-badge{background:var(--b3);color:var(--b1);font-size:10px;font-weight:600;padding:2px 7px;border-radius:10px;margin-left:6px;}
+
+/* ══ PROGRESS BAR ══ */
+.prog-wrap{margin:10px 12px 0;background:var(--b4);border-radius:20px;height:6px;overflow:hidden;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--b1),var(--b2));border-radius:20px;transition:width .3s;}
+.prog-label{font-size:11px;color:var(--text3);margin:4px 12px 0;text-align:right;}
+
+/* ══ FORM SECTIONS ══ */
+.form-wrap{padding:10px 12px 100px;}
+.f-section{background:var(--card);border-radius:var(--rad);border:1px solid var(--b4);margin-bottom:10px;overflow:hidden;box-shadow:var(--shadow);}
+.f-section-hd{background:var(--b1);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:8px;}
+.f-section-hd .ico{font-size:18px;}
+.f-section-hd h3{font-size:13px;font-weight:600;}
+.f-section-body{padding:14px;}
+.f-field{margin-bottom:12px;}
+.f-field:last-child{margin-bottom:0;}
+.f-label{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px;display:flex;align-items:center;gap:4px;}
+.f-req{color:var(--r1);font-size:13px;}
+.f-hint{font-size:11px;color:var(--text3);margin-bottom:4px;font-style:italic;}
+input[type=text],input[type=date],input[type=tel],select,textarea{
+  width:100%;border:1.5px solid var(--b4);border-radius:var(--rad-sm);
+  padding:9px 12px;font-family:Sarabun;font-size:14px;color:var(--text1);
+  background:var(--card);outline:none;transition:border-color .15s,box-shadow .15s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--b1);box-shadow:0 0 0 3px rgba(0,115,230,.08);}
+textarea{min-height:68px;resize:vertical;}
+.f-row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.f-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;}
+
+/* ══ RADIO / CHECKBOX ══ */
+.radio-group,.check-group{display:flex;flex-direction:column;gap:6px;}
+.radio-opt,.check-opt{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1.5px solid var(--b4);border-radius:var(--rad-sm);cursor:pointer;transition:all .15s;background:var(--card);}
+.radio-opt:has(input:checked),.check-opt:has(input:checked){background:var(--b3);border-color:var(--b1);}
+.radio-opt input,.check-opt input{margin-top:2px;accent-color:var(--b1);flex-shrink:0;width:16px;height:16px;}
+.radio-label,.check-label{font-size:13px;color:var(--text1);line-height:1.5;}
+.radio-sub{font-size:11px;color:var(--text3);margin-top:2px;display:block;}
+
+/* ══ DENVER TABLE ══ */
+.denver-domain{background:var(--b3);border-radius:var(--rad-sm);padding:10px 12px;margin-bottom:8px;}
+.denver-domain-name{font-size:13px;font-weight:600;color:var(--b1);margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.den-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;}
+.den-field label{font-size:11px;color:var(--text2);font-weight:500;display:block;margin-bottom:3px;}
+.den-field input,.den-field select{font-size:12px;padding:7px 8px;}
+
+/* ══ LEVEL SELECTOR ══ */
+.level-opts{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px;}
+.level-opt{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1.5px solid var(--b4);border-radius:var(--rad-sm);cursor:pointer;background:var(--card);transition:all .15s;}
+.level-opt:has(input:checked){background:var(--b3);border-color:var(--b1);}
+.level-opt.good:has(input:checked){background:var(--g2);border-color:var(--g1);}
+.level-opt.mid:has(input:checked){background:var(--y2);border-color:var(--y1);}
+.level-opt.low:has(input:checked){background:var(--r2);border-color:var(--r1);}
+.level-opt input{accent-color:var(--b1);width:14px;height:14px;flex-shrink:0;}
+.level-opt span{font-size:12px;color:var(--text1);line-height:1.4;}
+
+/* ══ SENSORY CHIPS ══ */
+.sensory-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px;}
+.s-chip{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1.5px solid var(--b4);border-radius:var(--rad-sm);cursor:pointer;background:var(--card);font-size:12px;transition:all .15s;}
+.s-chip:has(input:checked){background:var(--b3);border-color:var(--b1);font-weight:600;color:var(--b1);}
+.s-chip input{accent-color:var(--b1);width:14px;height:14px;flex-shrink:0;}
+
+/* ══ SUBMIT BAR ══ */
+.submit-bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:430px;max-width:100%;background:var(--card);border-top:1px solid var(--b4);padding:12px;display:flex;gap:8px;z-index:25;box-shadow:0 -4px 20px rgba(0,115,230,.1);}
+.btn-prev{background:var(--card);color:var(--b1);border:1.5px solid var(--b1);border-radius:var(--rad-sm);padding:11px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;flex:1;}
+.btn-next{background:var(--b1);color:#fff;border:none;border-radius:var(--rad-sm);padding:11px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;flex:2;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:var(--glow);}
+.btn-next:active{opacity:.88;}
+
+/* ══ PDF PAPER ══ */
+#pdfOutput{display:none;}
+.pdf-paper{background:#fff;padding:20px 18px;font-size:11px;line-height:1.65;color:#0A2540;font-family:'Sarabun',sans-serif;}
+.pdf-header{display:flex;align-items:flex-start;border-bottom:2.5px solid #0073E6;padding-bottom:12px;margin-bottom:14px;}
+.pdf-logo-box{width:54px;height:54px;background:#E6F2FF;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;}
+.pdf-org{padding-left:12px;}
+.pdf-org-name{font-size:12px;font-weight:700;color:#0073E6;}
+.pdf-org-addr{font-size:10px;color:#3D5A80;margin-top:3px;}
+.pdf-title-box{background:#0073E6;color:#fff;border-radius:8px;padding:10px 16px;text-align:center;margin-bottom:14px;}
+.pdf-title-box h1{font-size:14px;font-weight:700;margin:0 0 3px;}
+.pdf-title-box p{font-size:10px;margin:0;opacity:.92;}
+.pdf-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;}
+.pi-cell{background:#E6F2FF;border-radius:7px;padding:6px 10px;}
+.pi-lbl{font-size:9px;color:#7B9AB2;}
+.pi-val{font-size:11px;font-weight:600;color:#0A2540;}
+.pdf-sec-hd{background:#0073E6;color:#fff;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:600;margin:10px 0 5px;}
+.pdf-body{font-size:11px;color:#0A2540;line-height:1.8;}
+.pdf-denver-tbl{width:100%;border-collapse:collapse;font-size:10px;margin-top:5px;}
+.pdf-denver-tbl th{background:#E6F2FF;color:#0073E6;padding:5px 5px;border:0.5px solid #D0E8FF;font-weight:600;}
+.pdf-denver-tbl td{padding:5px;border:0.5px solid #E0ECF8;vertical-align:top;}
+.badge-result{border-radius:9px;padding:1px 7px;font-size:9px;font-weight:700;display:inline-block;}
+.br-ok{background:#E6F2FF;color:#0073E6;}
+.br-late{background:#FDEDEC;color:#C0392B;}
+.br-sus{background:#FFF8DC;color:#B45309;}
+.br-fast{background:#E6FAF3;color:#1E9E6B;}
+.br-unt{background:#F0F0F0;color:#666;}
+.pdf-rec{background:#FFF8DC;border:1px solid #FFD54D;border-radius:7px;padding:9px 12px;font-size:10px;line-height:1.9;}
+.pdf-func-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px;}
+.pdf-func-cell{border:0.5px solid #E0ECF8;border-radius:6px;padding:5px 7px;}
+.pdf-func-label{font-size:9px;color:#7B9AB2;margin-bottom:2px;}
+.pdf-func-val{font-size:10px;font-weight:600;color:#0A2540;}
+.pdf-func-val.lv-good{color:#1E9E6B;}
+.pdf-func-val.lv-mid{color:#B45309;}
+.pdf-func-val.lv-low{color:#C0392B;}
+.pdf-sig{margin-top:20px;text-align:right;}
+.sig-line{border-bottom:1px solid #3D5A80;width:190px;height:22px;margin-left:auto;margin-bottom:4px;}
+.pdf-note-box{background:#E6F2FF;border-radius:7px;padding:7px 10px;font-size:9px;color:#7B9AB2;margin-top:10px;line-height:1.7;}
+.pdf-sensory-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px;}
+.pdf-sensory-item{background:#E6F2FF;border-radius:5px;padding:4px 7px;font-size:9px;color:#0073E6;font-weight:600;}
+.df-spacer{height:80px;}
+
+/* ══ STEP INDICATORS ══ */
+.step-dots{display:flex;justify-content:center;gap:6px;padding:10px 0 4px;}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--b4);transition:all .2s;}
+.dot.on{background:var(--b1);width:24px;border-radius:4px;}
+.dot.done{background:var(--b2);}
+
+/* ══ REVIEW SCREEN ══ */
+.review-item{background:var(--card);border-radius:var(--rad-sm);border:1px solid var(--b4);padding:10px 12px;margin-bottom:6px;}
+.review-label{font-size:11px;color:var(--text3);margin-bottom:2px;}
+.review-val{font-size:13px;font-weight:500;color:var(--text1);}
+/* ── Detailed Form ── */
+.child-banner{background:var(--white);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow-sm);}
+#detailedFormView{position:fixed;inset:0;background:var(--page-bg);z-index:55;overflow-y:auto;transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);}
+#detailedFormView.open{transform:translateX(0);}
+</style>
+<style>
+/* ── BRAND TOKENS ─────────────────────────────────────── */
+:root {
+  --blue1: #0073E6;   --blue2: #8BC7FA;
+  --blue3: #E6F2FF;   --blue4: #D0E8FF;
+  --yellow1:#FFD54D;  --yellow2:#FFF8DC;
+  --yellow3:#FFF3B0;
+  --white: #FFFFFF;
+  --text1: #0A2540;   --text2: #3D5A80;
+  --text3: #7B9AB2;
+  --card-bg: #FFFFFF;
+  --page-bg: #EAF4FF;
+  --border: rgba(0,115,230,0.15);
+  --radius-sm: 10px; --radius-md: 16px; --radius-lg: 22px; --radius-xl: 32px;
+  --shadow-sm: 0 2px 12px rgba(0,115,230,0.08);
+  --shadow-md: 0 4px 24px rgba(0,115,230,0.12);
+  --shadow-glow: 0 0 24px rgba(0,115,230,0.18);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Sarabun',sans-serif;background:var(--page-bg);color:var(--text1);font-size:15px;line-height:1.5;min-height:100vh;}
+
+/* ── SCROLLBAR ────────────────────────────────────────── */
+::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-thumb{background:var(--blue2);border-radius:4px;}
+
+/* ── LAYOUT ───────────────────────────────────────────── */
+.app{max-width:430px;margin:0 auto;min-height:100vh;position:relative;}
+
+/* ── CLOUD SHAPES ─────────────────────────────────────── */
+.cloud-deco{position:absolute;pointer-events:none;z-index:0;}
+
+/* ── SCREENS ──────────────────────────────────────────── */
+.screen{display:none;flex-direction:column;min-height:100vh;}
+.screen.active{display:flex;}
+
+/* ─────────────────────────────────────────────────────── */
+/*  LOGIN                                                  */
+/* ─────────────────────────────────────────────────────── */
+#loginScreen{background:linear-gradient(160deg,#0073E6 0%,#4AB0FF 60%,#8BC7FA 100%);padding:0;}
+.login-hero{padding:48px 24px 24px;text-align:center;position:relative;}
+.login-logo-wrap{width:88px;height:88px;border-radius:var(--radius-xl);background:rgba(255,255,255,0.2);margin:0 auto 16px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 32px rgba(255,255,255,0.2);}
+.login-logo-icon{font-size:44px;line-height:1;}
+.login-brand{color:#fff;font-size:28px;font-weight:700;letter-spacing:0.5px;}
+.login-tagline{color:rgba(255,255,255,0.8);font-size:14px;margin-top:4px;}
+.login-card{background:var(--white);border-radius:var(--radius-xl) var(--radius-xl) 0 0;padding:28px 24px 48px;flex:1;margin-top:16px;}
+.login-card h3{font-size:18px;font-weight:600;color:var(--text1);margin-bottom:20px;}
+.field{margin-bottom:14px;}
+.field label{font-size:13px;font-weight:500;color:var(--text2);display:block;margin-bottom:5px;}
+.field select,.field input{width:100%;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:11px 14px;font-family:'Sarabun',sans-serif;font-size:14px;color:var(--text1);background:var(--white);outline:none;transition:border-color .15s,box-shadow .15s;}
+.field select:focus,.field input:focus{border-color:var(--blue1);box-shadow:0 0 0 3px rgba(0,115,230,0.1);}
+.btn-login{width:100%;background:var(--blue1);color:#fff;border:none;border-radius:var(--radius-md);padding:14px;font-family:'Sarabun',sans-serif;font-size:16px;font-weight:600;cursor:pointer;margin-top:6px;box-shadow:var(--shadow-glow);transition:opacity .15s;}
+.btn-login:active{opacity:.88;}
+.login-hint{font-size:12px;color:var(--text3);text-align:center;margin-top:12px;}
+
+/* ─────────────────────────────────────────────────────── */
+/*  TOPBAR                                                 */
+/* ─────────────────────────────────────────────────────── */
+.topbar{background:var(--white);padding:12px 16px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20;box-shadow:var(--shadow-sm);}
+.topbar-r1{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.topbar-brand{font-size:18px;font-weight:700;color:var(--blue1);}
+.branch-pill{display:flex;align-items:center;gap:5px;background:var(--blue3);color:var(--blue1);border-radius:20px;padding:4px 11px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid var(--blue4);}
+.user-pill{background:var(--yellow2);color:var(--text2);border-radius:20px;padding:4px 10px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--yellow3);}
+.search-wrap{display:flex;align-items:center;gap:8px;background:var(--blue3);border-radius:var(--radius-sm);padding:9px 13px;border:1.5px solid transparent;transition:border-color .15s;}
+.search-wrap:focus-within{border-color:var(--blue2);}
+.search-wrap input{border:none;background:transparent;font-family:'Sarabun',sans-serif;font-size:14px;flex:1;outline:none;color:var(--text1);}
+.search-wrap input::placeholder{color:var(--text3);}
+
+/* ─────────────────────────────────────────────────────── */
+/*  TABS                                                   */
+/* ─────────────────────────────────────────────────────── */
+.tabs{display:flex;background:var(--white);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{flex-shrink:0;padding:9px 14px;font-size:13px;color:var(--text3);cursor:pointer;border-bottom:2.5px solid transparent;transition:all .15s;font-weight:500;}
+.tab.on{color:var(--blue1);border-bottom-color:var(--blue1);}
+
+/* ─────────────────────────────────────────────────────── */
+/*  CARDS                                                  */
+/* ─────────────────────────────────────────────────────── */
+.list-body{padding:12px;padding-bottom:90px;}
+.card{background:var(--white);border-radius:var(--radius-md);border:1px solid var(--border);padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow-sm);}
+.card:active{box-shadow:var(--shadow-md);}
+.card-hd{font-size:13px;font-weight:600;color:var(--blue1);margin-bottom:10px;display:flex;align-items:center;gap:7px;}
+.step-badge{background:var(--blue1);color:#fff;border-radius:50%;width:21px;height:21px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.auto-tag{font-size:10px;background:var(--blue3);color:var(--blue1);border-radius:8px;padding:2px 7px;font-weight:600;}
+.yellow-tag{font-size:10px;background:var(--yellow2);color:#7a5c00;border-radius:8px;padding:2px 7px;font-weight:600;}
+
+/* ─────────────────────────────────────────────────────── */
+/*  CASE CARDS                                             */
+/* ─────────────────────────────────────────────────────── */
+.case-card{background:var(--white);border-radius:var(--radius-md);border:1px solid var(--border);padding:13px 14px;margin-bottom:8px;cursor:pointer;box-shadow:var(--shadow-sm);transition:box-shadow .15s,border-color .15s;}
+.case-card:active{border-color:var(--blue2);box-shadow:var(--shadow-glow);}
+.cc-top{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.ava{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0;}
+.ava-b{background:var(--blue3);color:var(--blue1);}
+.ava-y{background:var(--yellow2);color:#7a5c00;}
+.cc-name{font-size:15px;font-weight:600;color:var(--text1);}
+.cc-sub{font-size:12px;color:var(--text3);margin-top:1px;}
+.badge-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;}
+.badge{font-size:11px;padding:3px 9px;border-radius:12px;font-weight:500;}
+.badge-blue{background:var(--blue3);color:var(--blue1);}
+.badge-yellow{background:var(--yellow2);color:#7a5c00;}
+.badge-red{background:#FDEDEC;color:#C0392B;}
+.badge-gray{background:#F1EFE8;color:#5F5E5A;}
+.cc-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:8px;}
+.cc-date{font-size:11px;color:var(--text3);}
+
+/* ─────────────────────────────────────────────────────── */
+/*  FAB                                                    */
+/* ─────────────────────────────────────────────────────── */
+.fab{position:fixed;bottom:74px;right:calc(50% - 200px);width:54px;height:54px;border-radius:50%;background:var(--blue1);border:none;color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 20px rgba(0,115,230,0.35);z-index:30;}
+.fab:active{opacity:.85;}
+
+/* ─────────────────────────────────────────────────────── */
+/*  BOTTOM NAV                                             */
+/* ─────────────────────────────────────────────────────── */
+.bnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:430px;max-width:100%;background:var(--white);border-top:1px solid var(--border);display:flex;z-index:25;box-shadow:0 -2px 16px rgba(0,115,230,0.08);}
+.bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 10px;cursor:pointer;color:var(--text3);font-size:10px;font-weight:500;}
+.bn-item.on{color:var(--blue1);}
+.bn-item svg{width:22px;height:22px;}
+
+/* ─────────────────────────────────────────────────────── */
+/*  DETAIL / FORM / PDF VIEWS                             */
+/* ─────────────────────────────────────────────────────── */
+#detailView,#formView,#pdfView,#progressView{position:fixed;inset:0;background:var(--page-bg);z-index:50;overflow-y:auto;transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);}
+#detailView.open,#formView.open,#pdfView.open,#progressView.open{transform:translateX(0);}
+.view-top{background:var(--white);padding:13px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5;box-shadow:var(--shadow-sm);}
+.back-btn{background:none;border:none;font-size:22px;color:var(--text2);cursor:pointer;}
+.view-title{font-size:16px;font-weight:600;color:var(--text1);}
+
+/* FORM STYLES */
+.form-top{background:var(--blue1);padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5;}
+.form-top-title{font-size:16px;font-weight:600;color:#fff;flex:1;}
+.form-body{padding:12px;padding-bottom:80px;}
+.f-section{background:var(--white);border-radius:var(--radius-md);border:1px solid var(--border);padding:16px;margin-bottom:10px;box-shadow:var(--shadow-sm);}
+.f-section h4{font-size:14px;font-weight:600;color:var(--blue1);margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--blue3);}
+.f-field{margin-bottom:12px;}
+.f-field label{font-size:12px;font-weight:500;color:var(--text2);display:block;margin-bottom:4px;}
+.f-field input,.f-field select,.f-field textarea{width:100%;border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;font-family:'Sarabun',sans-serif;font-size:14px;color:var(--text1);outline:none;background:var(--white);transition:border-color .15s,box-shadow .15s;}
+.f-field input:focus,.f-field select:focus,.f-field textarea:focus{border-color:var(--blue1);box-shadow:0 0 0 3px rgba(0,115,230,0.08);}
+.f-field textarea{min-height:70px;resize:vertical;}
+.f-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.submit-bar{position:sticky;bottom:0;background:var(--white);border-top:1px solid var(--border);padding:12px;display:flex;gap:8px;}
+.btn-submit{background:var(--blue1);color:#fff;border:none;border-radius:var(--radius-md);padding:13px;font-family:'Sarabun',sans-serif;font-size:15px;font-weight:600;cursor:pointer;flex:2;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:var(--shadow-glow);}
+.btn-submit:active{opacity:.88;}
+.btn-back2{background:var(--white);color:var(--text2);border:1px solid var(--border);border-radius:var(--radius-md);padding:13px;font-family:'Sarabun',sans-serif;font-size:14px;font-weight:500;cursor:pointer;flex:1;}
+
+/* TAG CHIPS */
+.chip-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+.chip{font-size:12px;padding:5px 11px;border-radius:20px;cursor:pointer;border:1.5px solid var(--border);background:var(--white);color:var(--text2);transition:all .15s;}
+.chip.on{background:var(--blue3);color:var(--blue1);border-color:var(--blue2);font-weight:600;}
+
+/* DENVER TABLE */
+.dt{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;}
+.dt th{background:var(--blue3);color:var(--blue1);padding:7px 5px;font-weight:600;border:1px solid var(--blue4);font-size:11px;text-align:left;}
+.dt td{padding:6px 5px;border:1px solid var(--border);vertical-align:middle;}
+.dt td:first-child{font-size:11px;color:var(--text2);font-weight:500;}
+.dt select,.dt input{border:1px solid var(--border);border-radius:6px;padding:4px 6px;font-size:11px;font-family:'Sarabun',sans-serif;background:var(--white);color:var(--text1);width:100%;}
+
+/* PROGRESSION */
+.prog-item{background:var(--white);border-radius:var(--radius-md);border:1px solid var(--border);padding:14px;margin-bottom:8px;box-shadow:var(--shadow-sm);}
+.prog-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;}
+.prog-date{font-size:13px;font-weight:600;color:var(--blue1);}
+.prog-ot{font-size:11px;color:var(--text3);}
+.prog-body{font-size:13px;color:var(--text1);line-height:1.6;}
+
+/* STATUS BAR */
+.status-bar{background:var(--blue3);border-radius:var(--radius-sm);padding:8px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px;border:1px solid var(--blue4);}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--blue1);flex-shrink:0;}
+.status-txt{font-size:12px;color:var(--blue1);font-weight:500;}
+
+/* ─────────────────────────────────────────────────────── */
+/*  PDF PREVIEW                                            */
+/* ─────────────────────────────────────────────────────── */
+.pdf-paper{background:var(--white);margin:12px;border-radius:var(--radius-md);border:1px solid var(--border);padding:20px 18px;font-size:12px;line-height:1.6;box-shadow:var(--shadow-sm);}
+.pdf-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:2.5px solid var(--blue1);}
+.pdf-logo{width:54px;height:54px;background:var(--blue3);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:28px;}
+.pdf-org{flex:1;padding-left:12px;}
+.pdf-org-name{font-size:12px;font-weight:700;color:var(--blue1);}
+.pdf-org-addr{font-size:10px;color:var(--text2);margin-top:2px;}
+.pdf-title-box{background:var(--blue1);color:#fff;border-radius:var(--radius-sm);padding:9px 14px;text-align:center;margin-bottom:14px;}
+.pdf-title-box h2{font-size:14px;font-weight:700;}
+.pdf-title-box p{font-size:11px;opacity:.9;}
+.pdf-info{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;}
+.pi-cell{background:var(--blue3);border-radius:8px;padding:7px 10px;}
+.pi-lbl{font-size:10px;color:var(--text3);}
+.pi-val{font-size:12px;font-weight:600;color:var(--text1);}
+.pdf-sec-hd{background:var(--blue1);color:#fff;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:600;margin:10px 0 5px;}
+.pdf-body{font-size:11px;color:var(--text1);line-height:1.8;padding:2px 0;}
+.denver-tbl{width:100%;border-collapse:collapse;font-size:10px;margin-top:4px;}
+.denver-tbl th{background:var(--blue3);color:var(--blue1);padding:5px 4px;border:0.5px solid var(--blue4);font-size:10px;}
+.denver-tbl td{padding:4px;border:0.5px solid var(--border);font-size:10px;}
+.r-ok{background:var(--blue3);color:var(--blue1);border-radius:8px;padding:1px 6px;font-size:9px;font-weight:600;}
+.r-late{background:#FDEDEC;color:#C0392B;border-radius:8px;padding:1px 6px;font-size:9px;font-weight:600;}
+.r-sus{background:var(--yellow2);color:#7a5c00;border-radius:8px;padding:1px 6px;font-size:9px;font-weight:600;}
+.r-fast{background:#E8FAF0;color:#0F5E3F;border-radius:8px;padding:1px 6px;font-size:9px;font-weight:600;}
+.pdf-rec{background:var(--yellow2);border:1px solid var(--yellow1);border-radius:8px;padding:10px 12px;font-size:10px;line-height:1.9;color:var(--text1);margin-top:4px;}
+.pdf-sig{margin-top:18px;display:flex;justify-content:flex-end;}
+.pdf-sig-box{text-align:center;}
+.sig-line{border-bottom:1px solid var(--text2);width:180px;margin-bottom:4px;height:22px;}
+.pdf-note{background:var(--blue3);border-radius:8px;padding:7px 10px;font-size:9px;color:var(--text3);margin-top:10px;line-height:1.7;}
+.pdf-yellow-box{background:var(--yellow2);border:1px solid var(--yellow1);border-radius:8px;padding:8px 10px;font-size:11px;color:var(--text1);line-height:1.8;margin-top:4px;}
+.spacer{height:90px;}
+
+/* ─────────────────────────────────────────────────────── */
+/*  MODAL                                                  */
+/* ─────────────────────────────────────────────────────── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:90;display:none;align-items:flex-end;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal-sheet{background:var(--white);border-radius:var(--radius-xl) var(--radius-xl) 0 0;width:430px;max-width:100%;padding:16px 16px 36px;max-height:80vh;overflow-y:auto;}
+.modal-sheet h3{font-size:16px;font-weight:700;text-align:center;margin-bottom:14px;color:var(--text1);}
+.modal-opt{padding:12px 14px;border-radius:var(--radius-sm);display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;color:var(--text1);margin-bottom:4px;}
+.modal-opt:active,.modal-opt.on{background:var(--blue3);color:var(--blue1);font-weight:600;}
+.modal-dot{width:8px;height:8px;border-radius:50%;background:var(--blue1);flex-shrink:0;}
+.modal-dot-g{background:#ccc;}
+
+/* INFO GRID */
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.ig-cell{background:var(--blue3);border-radius:10px;padding:8px 10px;}
+.ig-lbl{font-size:10px;color:var(--text3);margin-bottom:2px;}
+.ig-val{font-size:13px;font-weight:600;color:var(--text1);}
+.ig-val.sm{font-size:11px;}
+
+/* QUICK ACTIONS */
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 12px;}
+.qb{background:var(--white);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;color:var(--text2);font-weight:500;box-shadow:var(--shadow-sm);transition:box-shadow .15s;}
+.qb:active{box-shadow:var(--shadow-md);}
+.qb svg{width:26px;height:26px;}
+
+/* SEARCH RESULTS */
+.result-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:var(--radius-sm);cursor:pointer;border:1px solid var(--border);margin-bottom:6px;background:var(--white);transition:border-color .15s;}
+.result-item:active,.result-item.sel{border-color:var(--blue1);background:var(--blue3);}
+.ri-ava{width:38px;height:38px;border-radius:50%;background:var(--blue3);color:var(--blue1);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;}
+.ri-name{font-size:14px;font-weight:600;color:var(--text1);}
+.ri-sub{font-size:12px;color:var(--text3);margin-top:1px;}
+
+/* PROGRESS CHART */
+.prog-chart{display:flex;align-items:flex-end;gap:4px;height:80px;margin:8px 0;}
+.prog-bar{flex:1;background:var(--blue3);border-radius:4px 4px 0 0;position:relative;cursor:pointer;transition:background .15s;min-height:4px;}
+.prog-bar:hover,.prog-bar.hl{background:var(--blue1);}
+.prog-bar .tip{position:absolute;bottom:calc(100%+4px);left:50%;transform:translateX(-50%);background:var(--blue1);color:#fff;font-size:9px;padding:2px 5px;border-radius:4px;white-space:nowrap;display:none;}
+.prog-bar:hover .tip{display:block;}
+</style>
+</head>
+<body>
+<div class="app" id="appRoot">
+
+<!-- ══════════ LOGIN ══════════ -->
+<div class="screen active" id="loginScreen">
+  <div class="login-hero">
+    <div class="login-logo-wrap"><div class="login-logo-icon">🌧</div></div>
+    <div class="login-brand">Rainy Kids</div>
+    <div class="login-tagline">ระบบจัดการเอกสารคลินิกกิจกรรมบำบัด</div>
+  </div>
+  <div class="login-card">
+    <h3>เข้าสู่ระบบ</h3>
+    <div class="field">
+      <label>สาขา</label>
+      <select id="loginBranch">
+        <option value="">— เลือกสาขา —</option>
+        <option>ลำปาง (LP)</option><option>เชียงใหม่ (CM)</option><option>แพร่ (PR)</option>
+        <option>กรุงเทพ (BKK)</option><option>ราชพฤกษ์ (RNX)</option>
+        <option>สาขา 6</option><option>สาขา 7</option><option>สาขา 8</option>
+        <option>สาขา 9</option><option>สาขา 10</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>บทบาท</label>
+      <select id="loginRole">
+        <option value="ot">นักกิจกรรมบำบัด (OT)</option>
+        <option value="admin">แอดมินสาขา</option>
+        <option value="superadmin">แอดมินกลาง (ทุกสาขา)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>ชื่อ-นามสกุล / ผู้ใช้</label>
+      <input type="text" id="loginUser" placeholder="กบ.ชื่อ นามสกุล" value="กบ.อริศรา วงค์จา"/>
+    </div>
+    <div class="field">
+      <label>รหัสผ่าน</label>
+      <input type="password" id="loginPass" placeholder="••••••••" value="1234"/>
+    </div>
+    <button class="btn-login" onclick="doLogin()">เข้าสู่ระบบ</button>
+    <div class="login-hint">Demo: เลือกสาขา → บทบาท → กดเข้าสู่ระบบ</div>
+  </div>
+</div>
+
+<!-- ══════════ MAIN APP ══════════ -->
+<div class="screen" id="mainApp">
+  <div class="topbar">
+    <div class="topbar-r1">
+      <div class="topbar-brand">🌧 Rainy Kids</div>
+      <div style="display:flex;align-items:center;gap:7px;">
+        <div class="branch-pill" onclick="openModal('branchModal')" id="topBranchPill">
+          📍 <span id="topBranch">ลำปาง</span>
+        </div>
+        <div class="user-pill" onclick="doLogout()" id="topUserPill">OT</div>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7B9AB2" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" placeholder="ค้นหาชื่อเด็ก หรือ HN..." oninput="filterCases(this.value)"/>
+    </div>
+  </div>
+  <div class="tabs" id="tabRow">
+    <div class="tab on" onclick="setTab(this,'all')">ทั้งหมด</div>
+    <div class="tab" onclick="setTab(this,'active')">กำลังฝึก</div>
+    <div class="tab" onclick="setTab(this,'eval')">รอสรุปผล</div>
+    <div class="tab" onclick="setTab(this,'new')">รับใหม่</div>
+    <div class="tab" onclick="setTab(this,'done')">เสร็จสิ้น</div>
+  </div>
+  <div class="list-body" id="caseList"></div>
+  <button class="fab" onclick="openNewCase()" aria-label="เพิ่มเคสใหม่">＋</button>
+  <div class="bnav">
+    <div class="bn-item on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>เคส</span></div>
+    <div class="bn-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>นัดหมาย</span></div>
+    <div class="bn-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>เอกสาร</span></div>
+    <div class="bn-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>รายงาน</span></div>
+  </div>
+</div>
+
+<!-- ══════════ DETAIL VIEW ══════════ -->
+<div id="detailView">
+  <div class="view-top">
+    <button class="back-btn" onclick="closeDetail()">←</button>
+    <div class="view-title" id="dvTitle">ประวัติเด็ก</div>
+  </div>
+  <div id="dvContent"></div>
+</div>
+
+<!-- ══════════ FORM VIEW (Unified) ══════════ -->
+<div id="formView">
+  <div class="form-top">
+    <button class="back-btn" style="color:#fff;font-size:22px" onclick="closeForm()">←</button>
+    <div class="form-top-title" id="formViewTitle">ใบสรุปผลละเอียด</div>
+  </div>
+  <div id="formBody" class="form-body"></div>
+</div>
+
+<!-- ══════════ PDF VIEW ══════════ -->
+<div id="pdfView">
+  <div class="view-top" style="background:var(--blue1);">
+    <button class="back-btn" style="color:#fff" onclick="closePdf()">←</button>
+    <div class="view-title" style="color:#fff;flex:1" id="pdfViewTitle">ใบสรุปผล</div>
+    <button onclick="downloadPDF()" id="btnDL" style="background:rgba(255,255,255,0.22);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:13px;font-family:Sarabun;cursor:pointer;display:flex;align-items:center;gap:4px;font-weight:600;">
+      ⬇ PDF
+    </button>
+    <button onclick="copyLineMsg()" style="background:rgba(255,255,255,0.22);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:13px;font-family:Sarabun;cursor:pointer;margin-left:5px;font-weight:600;">
+      📤 LINE
+    </button>
+  </div>
+
+  <!-- action bar -->
+  <div id="pdfActionBar" style="display:flex;gap:8px;padding:10px 12px;background:var(--white);border-bottom:1px solid var(--border);">
+    <button onclick="downloadPDF()" style="flex:2;background:var(--blue1);color:#fff;border:none;border-radius:var(--radius-sm);padding:10px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
+      ⬇ ดาวน์โหลด PDF
+    </button>
+    <button onclick="printPDF()" style="flex:1;background:var(--white);color:var(--blue1);border:1.5px solid var(--blue1);border-radius:var(--radius-sm);padding:10px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;">
+      🖨 พิมพ์
+    </button>
+    <button onclick="copyLineMsg()" style="flex:1;background:var(--yellow2);color:#7a5c00;border:1.5px solid var(--yellow1);border-radius:var(--radius-sm);padding:10px;font-family:Sarabun;font-size:13px;font-weight:600;cursor:pointer;">
+      📤 LINE
+    </button>
+  </div>
+  <div id="lineCopied" style="display:none;background:#E8FAF0;color:#0F5E3F;font-size:12px;text-align:center;padding:6px;border-bottom:1px solid #9FE1CB;">
+    ✓ คัดลอกข้อความ LINE แล้ว! เปิด LINE แล้ววางได้เลย
+  </div>
+
+  <div id="pdfContent"></div>
+  <div class="spacer"></div>
+</div>
+
+<!-- ══════════ PROGRESSION VIEW ══════════ -->
+<div id="progressView">
+  <div class="view-top">
+    <button class="back-btn" onclick="closeProgress()">←</button>
+    <div class="view-title" id="progTitle">Progression Note</div>
+  </div>
+  <div id="progContent" style="padding:12px;padding-bottom:90px;"></div>
+</div>
+
+<!-- ══════════ MODALS ══════════ -->
+<div class="modal-overlay" id="branchModal" onclick="closeMBg(event,'branchModal')">
+  <div class="modal-sheet">
+    <h3>เลือกสาขา</h3>
+    <div id="branchListEl"></div>
+  </div>
+</div>
+<div class="modal-overlay" id="reportTypeModal" onclick="closeMBg(event,'reportTypeModal')">
+  <div class="modal-sheet">
+    <h3>เลือกประเภทใบสรุปผล</h3>
+    <div class="modal-opt" onclick="openDetailedForm('denver')"><div class="modal-dot"></div>ใบสรุปผลแรกรับ / Denver II</div>
+    <div class="modal-opt" onclick="openDetailedFormFull()"><div class="modal-dot"></div>ใบสรุปผลละเอียด (SOSI + DTVP + EF + Functional)</div>
+    <div class="modal-opt" onclick="openDetailedForm('progress')"><div class="modal-dot"></div>Progression Note (บันทึกการฝึก)</div>
+  </div>
+</div>
+
+
+<!-- ══════════ DETAILED FORM VIEW ══════════ -->
+<div id="detailedFormView">
+  <div class="form-top" id="dfTopBar">
+    <button class="back-btn" style="color:#fff;font-size:22px" onclick="closeDetailedForm()">←</button>
+    <div class="form-top-title" id="dfTopTitle">รายงานการประเมินทางกิจกรรมบำบัด</div>
+    <button onclick="generatePDF()" id="btnGenPDF" style="display:none;background:rgba(255,255,255,.22);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:13px;font-family:Sarabun;font-weight:600;cursor:pointer;">⬇ PDF</button>
+  </div>
+  <!-- child banner inside view -->
+  <div class="child-banner" id="dfChildBanner" style="margin:10px 12px 0;">
+    <div class="child-ava" id="dfChildAva" style="width:44px;height:44px;border-radius:50%;background:var(--blue3);color:var(--blue1);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;flex-shrink:0;">?</div>
+    <div>
+      <div style="font-size:15px;font-weight:600;" id="dfChildName">กรอกชื่อเด็กในขั้นตอนที่ 1</div>
+      <div style="font-size:12px;color:var(--text3);" id="dfChildSub">ใบสรุปผลละเอียด</div>
+    </div>
+  </div>
+  <div style="margin:8px 12px 0;background:var(--blue4);border-radius:20px;height:6px;overflow:hidden;"><div style="height:100%;background:linear-gradient(90deg,var(--blue1),var(--blue2));border-radius:20px;transition:width .3s;" id="dfProgFill"></div></div>
+  <div style="font-size:11px;color:var(--text3);text-align:right;margin:3px 12px 0;" id="dfProgLabel">ขั้นตอน 1/6</div>
+  <div style="display:flex;justify-content:center;gap:6px;padding:8px 0 2px;" id="dfStepDots"></div>
+
+  <div id="dfFormWrap" style="padding:10px 12px 100px;"></div>
+
+  <!-- PDF output area -->
+  <div id="dfPdfOutput"></div>
+
+  <!-- Submit bar -->
+  <div id="dfSubmitBar" style="position:sticky;bottom:0;background:#fff;border-top:1px solid var(--border);padding:12px;display:flex;gap:8px;z-index:25;">
+    <button id="dfBtnPrev" onclick="df_prevStep()" style="display:none;background:#fff;color:var(--blue1);border:1.5px solid var(--blue1);border-radius:var(--radius-sm);padding:11px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;flex:1;">← ย้อนกลับ</button>
+    <button id="dfBtnNext" onclick="df_nextStep()" style="background:var(--blue1);color:#fff;border:none;border-radius:var(--radius-sm);padding:11px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;flex:2;display:flex;align-items:center;justify-content:center;gap:6px;">ถัดไป →</button>
+  </div>
+</div>
+
+</div><!-- end .app -->
+
+<script>
+/* ════════════════════════════════════════════════
+   DATA
+════════════════════════════════════════════════ */
+const BRANCHES = ['ลำปาง (LP)','เชียงใหม่ (CM)','แพร่ (PR)','กรุงเทพ (BKK)','ราชพฤกษ์ (RNX)','สาขา 6','สาขา 7','สาขา 8','สาขา 9','สาขา 10'];
+
+/* ── Google Sheets IDs ─────────────────────────────── */
+const SHEET_IDS = {
+  'ลำปาง (LP)':     '1hKxvfwCM_wLhJ_JVp-PqN0jx3tPEd29PV9qSuaaDL6Y',
+  'เชียงใหม่ (CM)': '',
+  'แพร่ (PR)':      '',
+  'กรุงเทพ (BKK)':  '',
+  'ราชพฤกษ์ (RNX)':'',
+};
+const SHEET_TAB = { 'ลำปาง (LP)': 'opd LP Test' };
+/* col index ใน tab "opd LP Test": 0=ID,1=HN,2=timestamp,3=reason,4=type,5=name,6=nick,7=dob,8=age,9=school,10=grade,11=parent,12=phone */
+const COL = {HN:1,NAME:5,NICK:6,DOB:7,AGE:8,PARENT:11,PHONE:12,REASON:3};
+
+let CASES = [];
+const CASES_FALLBACK = [
+  {id:1,name:'ด.ญ.ลักษณาวรี รังษีชัชวาง',nick:'แพทเทิร์น',age:'3.11',hn:'RK-LP-0001',branch:'ลำปาง (LP)',parent:'ณธษา ตาบะทา',phone:'0983656612',reason:'อยู่ไม่นิ่ง, สมาธิสั้น, ไม่พูด, พูดช้า, อารมณ์ร้อน',ot:'กบ.ลภัสรดา เป็นมูล',otno:'944',pkg:'20 ครั้ง (เหลือ 8)',status:'active',last:'11 ม.ค. 65',ava:'b',timeline:[]},
+  {id:2,name:'พนิตพิชา มณีนาค',nick:'กัสจัง',age:'6.10',hn:'RK-LP-0002',branch:'ลำปาง (LP)',parent:'แรงรัก อินทร์แก้วน่าน',phone:'0856202127',reason:'อยู่ไม่นิ่ง, สมาธิสั้น, ไม่พูด, การอ่าน-เขียน',ot:'กบ.ลภัสรดา เป็นมูล',otno:'944',pkg:'ยังไม่ลงฝึก',status:'done',last:'11 ม.ค. 65',ava:'y',timeline:[]},
+  {id:3,name:'ด.ช.ยุทธวีร์ รูปงาม',nick:'น้ำหนุน',age:'5.04',hn:'RK-LP-0003',branch:'ลำปาง (LP)',parent:'นางอุษนา รูปงาม',phone:'062-4926361',reason:'รอคอยไม่ได้, การเขียน',ot:'กบ.ลภัสรดา เป็นมูล',otno:'944',pkg:'ยังไม่ลงฝึก',status:'new',last:'15 ม.ค. 65',ava:'b',timeline:[]},
+  {id:4,name:'ณัฐชนนท์ รัตนไพศาลศรี',nick:'ไดม่อน',age:'1.04',hn:'RK-LP-0005',branch:'ลำปาง (LP)',parent:'ญาณิศา เย็นแก้ว',phone:'0933109962',reason:'อยู่ไม่นิ่ง, รอคอยไม่ได้, เล่นแรง',ot:'กบ.ลภัสรดา เป็นมูล',otno:'944',pkg:'20 ครั้ง (เหลือ 14)',status:'active',last:'15 ม.ค. 65',ava:'b',timeline:[]},
+  {id:5,name:'เด็กหญิงนิรดา',nick:'นิรดา',age:'2.06',hn:'RK-CM-0001',branch:'เชียงใหม่ (CM)',parent:'อริศรา วงค์จา',phone:'093-314-3427',reason:'อารมณ์/พฤติกรรม, อยู่ไม่นิ่ง',ot:'กบ.อริศรา วงค์จา',otno:'1811',pkg:'20 ครั้ง (เหลือ 16)',status:'active',last:'12 พ.ค. 69',ava:'b',
+   timeline:[{type:'Denver II',date:'12 พ.ค. 69',desc:'ผล: ปกติ — Sensory: Tactile defense',hasData:true,data:{child:'เด็กหญิงนิรดา',age:'2.06',ot:'กบ.อริศรา วงค์จา',otno:'1811',branch:'เชียงใหม่',date:'12/5/2569',reason:'อารมณ์/พฤติกรรม',behavior:'ให้ความร่วมมือดี, ไม่นิ่ง',overall:'ปกติ (Normal)',denver:[{domain:'Personal-Social',result:'ปกติ',dev:'2.06',caution:'',fail:''},{domain:'Fine Motor',result:'ปกติ',dev:'2.06',caution:'',fail:''},{domain:'Language',result:'ปกติ',dev:'2.06',caution:'',fail:''},{domain:'Gross Motor',result:'ปกติ',dev:'2.06',caution:'',fail:''}],sensory:'Tactile defense',impact:'พฤติกรรม อารมณ์',rec:'แนะนำการฝึกกิจกรรมบำบัด ความถี่ 2-3 ครั้ง/สัปดาห์',followup:'26 พ.ค. 2569'}}]},
+  {id:6,name:'เด็กชายภัทรนันท์',nick:'ซีนาย',age:'7.00',hn:'RK-CM-0002',branch:'เชียงใหม่ (CM)',parent:'วารุณี',phone:'093-314-3427',reason:'การอ่าน-เขียน, อารมณ์/พฤติกรรม',ot:'กบ.วิรฎา สั่งสอน',otno:'1543',pkg:'50 ครั้ง (เหลือ 36)',status:'active',last:'19 เม.ย. 69',ava:'b',timeline:[]},
+];
+
+function parseCSV(text){
+  const lines=text.split('\n').filter(l=>l.trim());
+  return lines.map(line=>{
+    const cells=[];let cur='';let inQ=false;
+    for(let i=0;i<line.length;i++){
+      const ch=line[i];
+      if(ch==='"'){inQ=!inQ;}
+      else if(ch===','&&!inQ){cells.push(cur.trim());cur='';}
+      else{cur+=ch;}
+    }
+    cells.push(cur.trim());
+    return cells;
+  });
+}
+
+function rowToCase(row,branch,id){
+  if(row.length<6)return null;
+  const c=row.map(v=>v.replace(/^"|"$/g,'').trim());
+  const hn=c[COL.HN]||'';
+  if(!hn||hn==='รหัสประจำตัว (HN)'||hn==='HN')return null;
+  const name=c[COL.NAME]||'–';
+  if(!name||name==='–'||name==='ชื่อจริง(ของเด็ก)')return null;
+  const raw_nick=c[COL.NICK]||'';
+  const nick=raw_nick||name.replace(/ด\.[ชญ]\.|เด็กชาย|เด็กหญิง/g,'').trim().split(' ')[0]||'?';
+  return {
+    id,name,nick,
+    age:c[COL.AGE]||'–',
+    hn,branch,
+    parent:c[COL.PARENT]||'–',
+    phone:c[COL.PHONE]||'–',
+    reason:c[COL.REASON]||'–',
+    ot:'–',otno:'–',pkg:'ยังไม่ระบุ',
+    status:'new',
+    last:c[2]?c[2].split(',')[0]:'–',
+    ava:id%2===0?'b':'y',
+    timeline:[],_fromSheets:true
+  };
+}
+
+async function loadSheet(branch){
+  const sid=SHEET_IDS[branch];
+  if(!sid)return[];
+  const tab=encodeURIComponent(SHEET_TAB[branch]||'Sheet1');
+  const url=`https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${tab}`;
+  try{
+    const res=await fetch(url,{mode:'cors'});
+    if(!res.ok)return[];
+    const text=await res.text();
+    const rows=parseCSV(text);
+    const results=[];
+    rows.forEach((row,i)=>{
+      if(i===0)return;
+      const c=rowToCase(row,branch,results.length+1);
+      if(c)results.push(c);
+    });
+    return results;
+  }catch(e){console.warn('Sheets load:',e.message);return[];}
+}
+
+function showLoadingState(msg){
+  document.getElementById('caseList').innerHTML=`
+    <div style="text-align:center;padding:40px 20px;">
+      <div style="font-size:32px;margin-bottom:10px;">🌧</div>
+      <div style="color:var(--blue1);font-weight:600;font-size:14px;">${msg}</div>
+      <div style="color:var(--text3);font-size:12px;margin-top:4px;">กำลังดึงข้อมูลจาก Google Sheets...</div>
+    </div>`;
+}
+
+let CU = {role:'ot',branch:'ลำปาง (LP)',name:'OT'};
+let activeCase = null;
+let currentTab = 'all';
+let formMode = '';
+
+/* ════════════════════════════════════════════════
+   LOGIN
+════════════════════════════════════════════════ */
+async function doLogin(){
+  const b=document.getElementById('loginBranch').value;
+  const r=document.getElementById('loginRole').value;
+  const u=document.getElementById('loginUser').value;
+  if(!b){alert('กรุณาเลือกสาขาก่อนนะคะ');return;}
+  CU={role:r,branch:b,name:u||'OT'};
+  document.getElementById('loginScreen').classList.remove('active');
+  document.getElementById('mainApp').classList.add('active');
+  document.getElementById('topBranch').textContent=r==='superadmin'?'ทุกสาขา':b.split(' ')[0];
+  document.getElementById('topUserPill').textContent=u.length>10?u.substring(0,10)+'…':u;
+  buildBranchList();
+
+  /* โหลด Sheets */
+  showLoadingState('กำลังดึงข้อมูล OPD จาก Google Sheets...');
+  const branchesToLoad = r==='superadmin' ? Object.keys(SHEET_IDS) : [b];
+  let loaded = [];
+  for(const br of branchesToLoad){
+    const rows = await loadSheet(br);
+    loaded = loaded.concat(rows);
+  }
+
+  if(loaded.length > 0){
+    /* merge กับ fallback เฉพาะ branch ที่ไม่มีใน Sheets (CM, PR, etc.) */
+    const sheetsHNs = new Set(loaded.map(c=>c.hn));
+    const extra = CASES_FALLBACK.filter(c=>!sheetsHNs.has(c.hn)&&(r==='superadmin'||c.branch===b));
+    /* re-id */
+    loaded.forEach((c,i)=>c.id=i+1);
+    extra.forEach((c,i)=>{c.id=loaded.length+i+1;});
+    CASES = [...loaded, ...extra];
+    document.getElementById('topBranch').textContent=(r==='superadmin'?'ทุกสาขา':b.split(' ')[0])+' ✓';
+  } else {
+    /* fallback */
+    CASES = CASES_FALLBACK.filter(c=>r==='superadmin'||c.branch===b);
+    document.getElementById('topBranch').textContent=(r==='superadmin'?'ทุกสาขา':b.split(' ')[0])+' (offline)';
+  }
+  renderCases();
+}
+function doLogout(){
+  document.getElementById('mainApp').classList.remove('active');
+  document.getElementById('loginScreen').classList.add('active');
+}
+
+/* ════════════════════════════════════════════════
+   BRANCH
+════════════════════════════════════════════════ */
+function buildBranchList(){
+  const el=document.getElementById('branchListEl');
+  let h=CU.role==='superadmin'?`<div class="modal-opt on" onclick="selBranch('ทุกสาขา')"><div class="modal-dot"></div>ทุกสาขา (แอดมินกลาง)</div>`:'';
+  BRANCHES.forEach(b=>{h+=`<div class="modal-opt${CU.branch===b?' on':''}" onclick="selBranch('${b}')"><div class="modal-dot${CU.branch===b?'':' modal-dot-g'}"></div>${b}</div>`;});
+  el.innerHTML=h;
+}
+async function selBranch(b){
+  CU.branch=b;
+  document.getElementById('topBranch').textContent=b.split(' ')[0]+'…';
+  document.getElementById('branchModal').classList.remove('open');
+  showLoadingState('สลับไปสาขา '+b.split(' ')[0]+'...');
+  const branchesToLoad = b==='ทุกสาขา'?Object.keys(SHEET_IDS):[b];
+  let loaded=[];
+  for(const br of branchesToLoad){
+    const rows=await loadSheet(br);
+    loaded=loaded.concat(rows);
+  }
+  if(loaded.length>0){
+    const sheetsHNs=new Set(loaded.map(c=>c.hn));
+    const extra=CASES_FALLBACK.filter(c=>!sheetsHNs.has(c.hn)&&(b==='ทุกสาขา'||c.branch===b));
+    loaded.forEach((c,i)=>c.id=i+1);
+    extra.forEach((c,i)=>{c.id=loaded.length+i+1;});
+    CASES=[...loaded,...extra];
+    document.getElementById('topBranch').textContent=b.split(' ')[0]+' ✓';
+  } else {
+    CASES=CASES_FALLBACK.filter(c=>b==='ทุกสาขา'||c.branch===b);
+    document.getElementById('topBranch').textContent=b.split(' ')[0]+' (offline)';
+  }
+  renderCases();
+}
+
+/* ════════════════════════════════════════════════
+   CASES
+════════════════════════════════════════════════ */
+function getVisible(){
+  let cs=CU.role==='superadmin'||CU.branch==='ทุกสาขา'?CASES:CASES.filter(c=>c.branch===CU.branch);
+  if(currentTab!=='all') cs=cs.filter(c=>c.status===currentTab);
+  return cs;
+}
+function renderCases(){renderCaseList(getVisible());}
+function filterCases(q){const b=getVisible();renderCaseList(q?b.filter(c=>c.name.includes(q)||c.hn.toLowerCase().includes(q.toLowerCase())||c.nick.includes(q)):b);}
+function setTab(el,t){document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));el.classList.add('on');currentTab=t;renderCases();}
+
+function renderCaseList(list){
+  const el=document.getElementById('caseList');
+  if(!list.length){el.innerHTML='<div style="text-align:center;color:var(--text3);padding:40px 20px;font-size:14px;">ไม่พบเคสในสาขานี้</div>';return;}
+  const smap={active:'กำลังฝึก',eval:'รอสรุปผล',new:'รับใหม่',done:'เสร็จสิ้น'};
+  const bmap={active:'badge-blue',eval:'badge-yellow',new:'badge-gray',done:'badge-gray'};
+  let h=`<div style="font-size:12px;font-weight:600;color:var(--text3);padding:4px 4px 6px;letter-spacing:.5px;">เคสทั้งหมด (${list.length} ราย)</div>`;
+  list.forEach(c=>{h+=`<div class="case-card" onclick="openDetail(${c.id})">
+    <div class="cc-top"><div class="ava ava-${c.ava}">${c.nick.charAt(0)}</div>
+    <div style="flex:1"><div class="cc-name">${c.name}</div><div class="cc-sub">อายุ ${c.age} ปี • ${c.hn} • สาขา${c.branch.split(' ')[0]}</div></div></div>
+    <div class="badge-row"><span class="badge ${bmap[c.status]}">${smap[c.status]}</span>
+    ${c.pkg!=='ยังไม่ลงฝึก'?`<span class="badge badge-blue">${c.pkg}</span>`:''}
+    ${c.status==='eval'?'<span class="badge badge-yellow">รอสรุปผล</span>':''}</div>
+    <div class="cc-foot"><span class="cc-date">ล่าสุด: ${c.last}</span><span style="color:var(--text3)">›</span></div>
+  </div>`;});
+  el.innerHTML=h;
+}
+
+/* ════════════════════════════════════════════════
+   DETAIL
+════════════════════════════════════════════════ */
+function openDetail(id){
+  const c=CASES.find(x=>x.id===id);if(!c)return;
+  activeCase=c;
+  document.getElementById('dvTitle').textContent=c.name;
+
+  const progData=c.timeline.filter(t=>t.type==='Progression');
+  const tlH=c.timeline.length?c.timeline.map(t=>`
+    <div style="background:var(--white);margin:0 12px 8px;border-radius:var(--radius-md);border:1px solid var(--border);padding:12px 14px;box-shadow:var(--shadow-sm);">
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+        <span style="font-size:13px;font-weight:600;color:var(--blue1);">${t.type}</span>
+        <span style="font-size:11px;color:var(--text3);">${t.date}</span>
+      </div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.5;">${t.desc}</div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+        ${t.hasData?`<button onclick="showPdf(${c.id},${JSON.stringify(t.data).replace(/"/g,'&quot;')})" style="font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--border);background:var(--blue3);color:var(--blue1);cursor:pointer;font-family:Sarabun;">👁 ดูใบสรุป</button>`:''}
+        <button onclick="sendProgress(${c.id})" style="font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--border);background:var(--white);color:var(--text2);cursor:pointer;font-family:Sarabun;">📤 ส่ง LINE</button>
+      </div>
+    </div>`).join(''):'<div style="text-align:center;color:var(--text3);padding:20px;font-size:13px;">ยังไม่มีประวัติ</div>';
+
+  document.getElementById('dvContent').innerHTML=`
+    <div style="background:var(--white);margin:12px 12px 0;border-radius:var(--radius-md);border:1px solid var(--border);padding:14px;box-shadow:var(--shadow-sm);">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+        <div class="ava ava-${c.ava}" style="width:52px;height:52px;font-size:20px;">${c.nick.charAt(0)}</div>
+        <div><div style="font-size:18px;font-weight:700;color:var(--text1);">${c.name}</div>
+        <div style="font-size:13px;color:var(--text2);">อายุ ${c.age} ปี</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px;">${c.hn} • สาขา${c.branch.split(' ')[0]}</div></div>
+      </div>
+      <div class="info-grid">
+        <div class="ig-cell"><div class="ig-lbl">ผู้ปกครอง</div><div class="ig-val sm">${c.parent}</div></div>
+        <div class="ig-cell"><div class="ig-lbl">แพกเกจ</div><div class="ig-val sm">${c.pkg}</div></div>
+        <div class="ig-cell"><div class="ig-lbl">OT ผู้ดูแล</div><div class="ig-val sm">${c.ot}</div></div>
+        <div class="ig-cell"><div class="ig-lbl">สถานะ</div><div class="ig-val sm">${{active:'กำลังฝึก',eval:'รอสรุปผล',new:'รับใหม่',done:'เสร็จสิ้น'}[c.status]}</div></div>
+      </div>
+    </div>
+    <div class="quick-grid">
+      <div class="qb" onclick="openModal('reportTypeModal')">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--blue1)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+        <span>สร้างใบสรุปผล</span>
+      </div>
+      <div class="qb" onclick="openProgressView(${c.id})">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--blue1)" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Progression Note</span>
+      </div>
+      <div class="qb" onclick="alert('ส่งลิ้งค์ Sensory Profile ให้ผู้ปกครองแล้ว!')">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFD54D" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.84 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.77 1.1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 8.91a16 16 0 0 0 6 6l.91-.91a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7a2 2 0 0 1 1.72 2.03z"/></svg>
+        <span>ส่ง Sensory Profile</span>
+      </div>
+      <div class="qb" onclick="alert('เปิดประวัติ OPD เต็มจาก Sheets')">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--text2)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span>ดูประวัติ OPD</span>
+      </div>
+    </div>
+    <div style="font-size:12px;font-weight:600;color:var(--text3);padding:8px 16px 6px;letter-spacing:.5px;">ประวัติและผลประเมิน</div>
+    ${tlH}
+    <div class="spacer"></div>`;
+  document.getElementById('detailView').classList.add('open');
+}
+function closeDetail(){document.getElementById('detailView').classList.remove('open');}
+
+/* ════════════════════════════════════════════════
+   PROGRESSION VIEW
+════════════════════════════════════════════════ */
+function openProgressView(id){
+  const c=CASES.find(x=>x.id===id)||activeCase;
+  document.getElementById('progTitle').textContent=`Progression — ${c.name}`;
+  const progs=[
+    {date:'10 ม.ค. 69',session:'1-4',ot:'กบ.อริศรา วงค์จา',note:'ฝึก SI กระตุ้น Proprioceptive + Vestibular เด็กเริ่มมีความมั่นใจมากขึ้น ลดพฤติกรรม Tactile defense ได้บ้าง'},
+    {date:'7 ก.พ. 69',session:'5-8',ot:'กบ.อริศรา วงค์จา',note:'ฝึกทักษะ EF การรอคอย ลดสิ่งเร้าในห้อง เด็กนั่งได้นานขึ้น 5 นาที'},
+    {date:'6 มี.ค. 69',session:'9-12',ot:'กบ.อริศรา วงค์จา',note:'เพิ่มกิจกรรม Fine Motor เขียนตามรอยได้ดีขึ้น พ่อแม่รายงานว่าพฤติกรรมที่บ้านดีขึ้น'},
+  ];
+  const barMax=12;
+  const bars=progs.map((p,i)=>`<div class="prog-bar" style="height:${((i+1)/3)*100}%"><div class="tip">${p.session}</div></div>`).join('');
+  document.getElementById('progContent').innerHTML=`
+    <div class="card">
+      <div class="card-hd"><span class="step-badge">📊</span> กราฟความคืบหน้า</div>
+      <div class="prog-chart">${bars}</div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:4px;">
+        <span>ม.ค. 69</span><span>ก.พ. 69</span><span>มี.ค. 69</span>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:10px;">
+      <div class="card-hd"><span class="step-badge">+</span> บันทึก Progression ใหม่</div>
+      <div class="f-field"><label>วันที่</label><input type="date" id="newProgDate" value="${new Date().toISOString().split('T')[0]}"/></div>
+      <div class="f-field"><label>ครั้งที่ (เช่น 13-16)</label><input type="text" id="newProgSession" placeholder="13-16"/></div>
+      <div class="f-field"><label>บันทึกการฝึก</label><textarea id="newProgNote" rows="4" placeholder="สรุปสิ่งที่ฝึก พัฒนาการที่เปลี่ยนแปลง..."></textarea></div>
+      <button class="btn-submit" onclick="saveProgression()" style="margin-top:4px;">💾 บันทึก Progression</button>
+    </div>
+    <div style="font-size:12px;font-weight:600;color:var(--text3);padding:4px 4px 8px;letter-spacing:.5px;">ประวัติการฝึก</div>
+    ${progs.reverse().map(p=>`
+    <div class="prog-item">
+      <div class="prog-header">
+        <div class="prog-date">ครั้งที่ ${p.session} — ${p.date}</div>
+        <div class="prog-ot">${p.ot}</div>
+      </div>
+      <div class="prog-body">${p.note}</div>
+    </div>`).join('')}
+    <div class="spacer"></div>`;
+  document.getElementById('progressView').classList.add('open');
+}
+function closeProgress(){document.getElementById('progressView').classList.remove('open');}
+function saveProgression(){
+  const d=document.getElementById('newProgDate').value;
+  const s=document.getElementById('newProgSession').value;
+  const n=document.getElementById('newProgNote').value;
+  if(!n){alert('กรุณากรอกบันทึกการฝึกก่อนนะคะ');return;}
+  alert(`บันทึก Progression ครั้งที่ ${s} วันที่ ${d} เรียบร้อยแล้ว!\n(ในระบบจริงจะบันทึกลง Sheets อัตโนมัติ)`);
+}
+
+/* ════════════════════════════════════════════════
+   UNIFIED DETAILED FORM
+════════════════════════════════════════════════ */
+function openDetailedForm(type){
+  document.getElementById('reportTypeModal').classList.remove('open');
+  const c=activeCase;
+  formMode=type;
+
+  if(type==='progress'){openProgressView(c.id);return;}
+
+  document.getElementById('formViewTitle').textContent=type==='denver'?'ใบสรุปผลแรกรับ / Denver II':'ใบสรุปผลละเอียด (SOSI + DTVP + EF)';
+
+  const commonTop=`
+    <div class="f-section">
+      <h4>📋 ข้อมูลทั่วไป <span class="auto-tag">ดึงจาก OPD Sheet อัตโนมัติ</span></h4>
+      <div class="f-row">
+        <div class="f-field"><label>ชื่อผู้รับบริการ</label><input id="f_child" value="${c.name}"/></div>
+        <div class="f-field"><label>อายุขณะประเมิน</label><input id="f_age" value="${c.age}" placeholder="2.06"/></div>
+      </div>
+      <div class="f-row">
+        <div class="f-field"><label>ผู้ประเมิน</label><input id="f_ot" value="${c.ot}"/></div>
+        <div class="f-field"><label>เลขที่ กบ.</label><input id="f_otno" value="${c.otno}"/></div>
+      </div>
+      <div class="f-row">
+        <div class="f-field"><label>สาขา</label><input id="f_branch" value="${c.branch.split(' ')[0]}"/></div>
+        <div class="f-field"><label>วันที่ประเมิน</label><input type="date" id="f_date" value="${new Date().toISOString().split('T')[0]}"/></div>
+      </div>
+      <div class="f-field"><label>เหตุผลในการเข้ารับบริการ <span class="auto-tag">จาก OPD</span></label><textarea id="f_reason">${c.reason}</textarea></div>
+      <div class="f-field"><label>พฤติกรรมขณะประเมิน</label><textarea id="f_behavior">ให้ความร่วมมือดี, ไม่นิ่ง</textarea></div>
+      <div class="f-field"><label>แบบประเมินที่ใช้</label>
+        <div class="chip-wrap">
+          <span class="chip on" onclick="toggleChip(this)">Denver II</span>
+          <span class="chip" onclick="toggleChip(this)">SOSI-M</span>
+          <span class="chip" onclick="toggleChip(this)">DTVP-3</span>
+          <span class="chip" onclick="toggleChip(this)">EF Assessment</span>
+          <span class="chip" onclick="toggleChip(this)">SNAP-IV (สมาธิสั้น)</span>
+          <span class="chip" onclick="toggleChip(this)">Sensory Profile</span>
+        </div>
+      </div>
+    </div>`;
+
+  const denverSection=`
+    <div class="f-section">
+      <h4>🧠 ผลการประเมิน Denver II</h4>
+      <div class="f-field"><label>ผลโดยรวม</label>
+        <select id="f_overall"><option>ปกติ (Normal)</option><option>สงสัยว่าช้า (Suspect)</option><option>ล่าช้า</option><option>เร็วกว่าวัย</option></select>
+      </div>
+      <div class="f-field"><label>ผลการคัดกรองสมาธิสั้น SNAP-IV</label>
+        <select id="f_snapiv"><option>ไม่เสี่ยง</option><option>เสี่ยงสมาธิสั้น</option><option>ไม่ได้ทำ</option></select>
+      </div>
+      <table class="dt">
+        <thead><tr><th>ด้าน</th><th>ผล</th><th>อายุพัฒ.(ปี)</th><th>ข้อควรระวัง/ล่าช้า</th></tr></thead>
+        <tbody>
+          ${['Personal-Social สังคม','Fine Motor มัดเล็ก','Language ภาษา','Gross Motor มัดใหญ่'].map(d=>`
+          <tr><td>${d}</td>
+          <td><select class="d-result"><option>ปกติ</option><option>สงสัยว่าช้า</option><option>ล่าช้า</option><option>เร็วกว่าวัย</option></select></td>
+          <td><input type="text" class="d-age" placeholder="${c.age}" style="width:52px"/></td>
+          <td><input type="text" class="d-note" placeholder="ระบุ..."/></td></tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+
+  const sensorySection=`
+    <div class="f-section">
+      <h4>🔬 Sensory Processing (ระบบประสาท)</h4>
+      <div class="f-field"><label>การตอบสนองระบบบูรณาการ — เลือกได้หลายข้อ</label>
+        <div class="chip-wrap">
+          <span class="chip" onclick="toggleChip(this)">ตอบสนองเหมาะสมทุกระบบ</span>
+          <span class="chip" onclick="toggleChip(this)">Hypo Proprioceptive</span>
+          <span class="chip" onclick="toggleChip(this)">Hypo Vestibular</span>
+          <span class="chip" onclick="toggleChip(this)">Hyper Vestibular</span>
+          <span class="chip on" onclick="toggleChip(this)">Tactile defense</span>
+          <span class="chip" onclick="toggleChip(this)">Hypo Visual</span>
+          <span class="chip" onclick="toggleChip(this)">Hypo Auditory</span>
+        </div>
+      </div>
+      <div class="f-field"><label>SOSI-M (การสังเกตอย่างมีโครงสร้าง)</label>
+        <textarea id="f_sosi" placeholder="ผลการสังเกต SOSI-M... (เว้นว่างได้ถ้าไม่ได้ทำ)"></textarea>
+      </div>
+    </div>`;
+
+  const functionalSection=`
+    <div class="f-section">
+      <h4>⚙️ Functional Assessment (สำหรับ DTVP + EF)</h4>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">กรอกเฉพาะด้านที่ทำการประเมิน — ด้านที่เว้นว่างจะไม่แสดงในใบสรุปผล</div>
+      ${[
+        ['Physical function — กล้ามเนื้อ/ทรงตัว','f_phys'],
+        ['Eye-hand Coordination — สหสัมพันธ์ตาและมือ (DTVP)','f_eyehand'],
+        ['Language — การสื่อสาร','f_lang'],
+        ['Cognitive & Perception — กระบวนความคิด/การรับรู้','f_cog'],
+        ['EF — Executive Function (การควบคุมตนเอง)','f_ef'],
+        ['Emotional & Behavioral — อารมณ์/พฤติกรรม','f_emo'],
+        ['Academic — ทักษะวิชาการ','f_acad'],
+        ['Social Group — ทักษะสังคม','f_social'],
+      ].map(([label,id])=>`
+      <div class="f-field">
+        <label>${label}</label>
+        <select id="${id}_level" style="margin-bottom:4px;">
+          <option value="">— ไม่ได้ทำ/ข้าม —</option>
+          <option>ระดับดี (ปกติตามวัย)</option>
+          <option>ระดับปานกลาง (มีข้อจำกัดบ้าง)</option>
+          <option>ระดับต่ำกว่าเกณฑ์</option>
+        </select>
+        <textarea id="${id}" placeholder="รายละเอียดเพิ่มเติม... (เว้นว่างได้)" style="min-height:48px;"></textarea>
+      </div>`).join('')}
+    </div>`;
+
+  const recSection=`
+    <div class="f-section">
+      <h4>💡 ความสามารถที่ส่งผลกระทบ + Recommendation</h4>
+      <div class="f-field"><label>ความสามารถที่ส่งผลกระทบ</label>
+        <div class="chip-wrap">
+          <span class="chip" onclick="toggleChip(this)">ทักษะวิชาการ/สมาธิ</span>
+          <span class="chip on" onclick="toggleChip(this)">อารมณ์/พฤติกรรม</span>
+          <span class="chip" onclick="toggleChip(this)">ทักษะสื่อสาร</span>
+          <span class="chip on" onclick="toggleChip(this)">ขาดความมั่นใจ</span>
+          <span class="chip" onclick="toggleChip(this)">การใช้ชีวิตประจำวัน</span>
+          <span class="chip" onclick="toggleChip(this)">ทักษะ EF</span>
+          <span class="chip" onclick="toggleChip(this)">การทานอาหาร</span>
+        </div>
+      </div>
+      <div class="f-field"><label>คำแนะนำในการส่งเสริมพัฒนาการ</label>
+        <div class="chip-wrap" style="margin-bottom:6px;">
+          <span class="chip" onclick="toggleChip(this)">งดสื่อจอ</span>
+          <span class="chip" onclick="toggleChip(this)">ปีนป่าย/ว่ายน้ำ</span>
+          <span class="chip" onclick="toggleChip(this)">กิจกรรม Proprioceptive</span>
+          <span class="chip" onclick="toggleChip(this)">กิจกรรม Tactile</span>
+          <span class="chip" onclick="toggleChip(this)">ส่งเสริมตามวัยขั้นถัดไป</span>
+        </div>
+        <textarea id="f_promote" placeholder="คำแนะนำเพิ่มเติม..."></textarea>
+      </div>
+      <div class="f-field"><label>Recommendation (รายละเอียดแนะนำการรักษา)</label>
+        <textarea id="f_rec" rows="5" placeholder="แนะนำการฝึกกิจกรรมบำบัด..."></textarea>
+      </div>
+      <div class="f-field"><label>ลงฝึกโปรแกรม</label>
+        <select id="f_pkg"><option>ฝึกกระตุ้นรายบุคคล</option><option>กลุ่ม Social Group</option><option>Day Care</option><option>ไม่ลงฝึก</option></select>
+      </div>
+      <div class="f-row">
+        <div class="f-field"><label>นัดติดตามผล</label><input type="date" id="f_followup"/></div>
+        <div class="f-field"><label>สาขา (ยืนยัน)</label><input id="f_branchConfirm" value="${c.branch.split(' ')[0]}"/></div>
+      </div>
+    </div>`;
+
+  const formContent=type==='denver'
+    ? commonTop+denverSection+sensorySection+recSection
+    : commonTop+denverSection+sensorySection+functionalSection+recSection;
+
+  document.getElementById('formBody').innerHTML=formContent+`
+    <div class="submit-bar">
+      <button class="btn-back2" onclick="closeForm()">← ยกเลิก</button>
+      <button class="btn-submit" onclick="genPDF()">📄 สร้างใบสรุปผล PDF</button>
+    </div>`;
+  document.getElementById('formView').classList.add('open');
+}
+
+function toggleChip(el){el.classList.toggle('on');}
+function closeForm(){document.getElementById('formView').classList.remove('open');}
+function openNewCase(){alert('ฟีเจอร์เพิ่มเคสใหม่ — จะดึงข้อมูลจาก OPD Sheet อัตโนมัติ');}
+
+/* ════════════════════════════════════════════════
+   GENERATE PDF
+════════════════════════════════════════════════ */
+function genPDF(){
+  const c=activeCase;
+  const child=v('f_child')||c.name;
+  const age=v('f_age')||c.age;
+  const ot=v('f_ot')||c.ot;
+  const otno=v('f_otno')||c.otno;
+  const branch=v('f_branch')||c.branch;
+  const date=v('f_date');
+  const dateD=date?new Date(date).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}):'-';
+  const reason=v('f_reason')||c.reason;
+  const behavior=v('f_behavior')||'ให้ความร่วมมือดี';
+  const overall=document.getElementById('f_overall')?document.getElementById('f_overall').value:'–';
+  const rec=v('f_rec')||'–';
+  const followup=v('f_followup')?new Date(v('f_followup')).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'}):'–';
+
+  const tools=[...document.querySelectorAll('.chip.on')].map(t=>t.textContent).join(', ')||'Denver II';
+  const sensory=[...document.querySelectorAll('.chip.on')].filter(t=>['Tactile defense','Hypo Proprioceptive','Hypo Vestibular','Hyper Vestibular','ตอบสนองเหมาะสมทุกระบบ'].includes(t.textContent)).map(t=>t.textContent).join(', ')||'–';
+  const impact=[...document.querySelectorAll('.chip.on')].filter(t=>['ทักษะวิชาการ/สมาธิ','อารมณ์/พฤติกรรม','ทักษะสื่อสาร','ขาดความมั่นใจ','การใช้ชีวิตประจำวัน','ทักษะ EF','การทานอาหาร'].includes(t.textContent)).map(t=>t.textContent).join(', ')||'–';
+
+  const doms=['Personal-Social สังคม','Fine Motor มัดเล็ก','Language ภาษา','Gross Motor มัดใหญ่'];
+  const results=[...document.querySelectorAll('.d-result')].map(s=>s.value);
+  const ages=[...document.querySelectorAll('.d-age')].map(i=>i.value||age);
+  const notes=[...document.querySelectorAll('.d-note')].map(i=>i.value||'');
+
+  function badge(r){
+    if(r.includes('ปกติ')) return `<span class="r-ok">ปกติ</span>`;
+    if(r.includes('ล่าช้า')&&!r.includes('สงสัย')) return `<span class="r-late">ล่าช้า</span>`;
+    if(r.includes('สงสัย')) return `<span class="r-sus">สงสัยว่าช้า</span>`;
+    if(r.includes('เร็ว')) return `<span class="r-fast">เร็วกว่าวัย</span>`;
+    return `<span>${r}</span>`;
+  }
+
+  // Functional sections (only if filled)
+  const funcSections=['phys','eyehand','lang','cog','ef','emo','acad','social'];
+  const funcLabels={'phys':'Physical function','eyehand':'Eye-hand Coordination (DTVP)','lang':'Language','cog':'Cognitive & Perception','ef':'EF — Executive Function','emo':'Emotional & Behavioral','acad':'Academic — วิชาการ','social':'Social Group'};
+  let funcHtml='';
+  funcSections.forEach(k=>{
+    const lvlEl=document.getElementById(`f_${k}_level`);
+    const noteEl=document.getElementById(`f_${k}`);
+    if(lvlEl&&lvlEl.value&&lvlEl.value!==''){
+      const note=noteEl?noteEl.value:'';
+      funcHtml+=`<div class="pdf-sec-hd">${funcLabels[k]}</div><div class="pdf-body">${lvlEl.value}${note?` — ${note}`:''}</div>`;
+    }
+  });
+
+  const sosiVal=document.getElementById('f_sosi')?document.getElementById('f_sosi').value:'';
+
+  const paperHTML=`
+    <div class="pdf-paper" style="font-family:'Sarabun',sans-serif;">
+      <div class="pdf-hdr">
+        <div class="pdf-logo">🌧</div>
+        <div class="pdf-org">
+          <div class="pdf-org-name">คลินิกการประกอบโรคศิลปะสาขากิจกรรมบำบัด เรนนี่คิดส์ Rainy Kids</div>
+          <div class="pdf-org-addr">สาขา ${branch} • โทร 062-954-5694</div>
+        </div>
+      </div>
+      <div class="pdf-title-box">
+        <h2>ใบสรุปผลรายงานการประเมินพัฒนาการ/ทดสอบ</h2>
+        <p>คลินิกกิจกรรมบำบัด เรนนี่คิดส์ Rainy Kids</p>
+      </div>
+      <div class="pdf-info">
+        <div class="pi-cell"><div class="pi-lbl">ชื่อเด็ก</div><div class="pi-val">${child}</div></div>
+        <div class="pi-cell"><div class="pi-lbl">อายุ</div><div class="pi-val">${age} ปี</div></div>
+        <div class="pi-cell"><div class="pi-lbl">ผู้ประเมิน</div><div class="pi-val">${ot}</div></div>
+        <div class="pi-cell"><div class="pi-lbl">เลขที่ กบ.</div><div class="pi-val">${otno}</div></div>
+        <div class="pi-cell"><div class="pi-lbl">สาขา</div><div class="pi-val">${branch}</div></div>
+        <div class="pi-cell"><div class="pi-lbl">วันที่ประเมิน</div><div class="pi-val">${dateD}</div></div>
+      </div>
+      <div class="pdf-sec-hd">เหตุผลในการเข้ารับบริการ</div>
+      <div class="pdf-body">${reason}</div>
+      <div class="pdf-sec-hd">พฤติกรรมขณะเข้ารับการประเมิน</div>
+      <div class="pdf-body">${behavior}</div>
+      <div class="pdf-sec-hd">แบบทดสอบและแบบประเมินที่ใช้</div>
+      <div class="pdf-body">${tools}</div>
+      <div class="pdf-sec-hd">ผลการประเมิน Denver II — ${badge(overall)}</div>
+      <table class="denver-tbl">
+        <thead><tr><th>ด้าน</th><th>ผล</th><th>อายุพัฒ.(ปี)</th><th>ข้อที่ต้องติดตาม</th></tr></thead>
+        <tbody>${doms.map((d,i)=>`<tr><td>${d}</td><td>${badge(results[i])}</td><td style="text-align:center">${ages[i]}</td><td style="font-size:9px">${notes[i]}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="pdf-sec-hd">การตอบสนองระบบบูรณาการประสาทความรู้สึก</div>
+      <div class="pdf-body">${sensory}</div>
+      ${sosiVal?`<div class="pdf-sec-hd">การประเมิน SOSI-M</div><div class="pdf-body">${sosiVal}</div>`:''}
+      ${funcHtml}
+      <div class="pdf-sec-hd">ความสามารถที่ส่งผลกระทบ</div>
+      <div class="pdf-body">${impact}</div>
+      <div class="pdf-sec-hd">Recommendation</div>
+      <div class="pdf-rec">${rec.replace(/\n/g,'<br>')}</div>
+      <div class="pdf-sec-hd">นัดติดตามผลวันที่</div>
+      <div class="pdf-body">${followup}</div>
+      <div class="pdf-sig">
+        <div class="pdf-sig-box">
+          <div class="sig-line"></div>
+          <div style="font-size:11px;color:#3D5A80;">(${ot})</div>
+          <div style="font-size:10px;color:#7B9AB2;">นักกิจกรรมบำบัด เลขที่ ${otno}</div>
+        </div>
+      </div>
+      <div class="pdf-note">* การประเมินทั้งหมดในครั้งนี้ เป็นเพียงการคัดกรองเบื้องต้นเท่านั้น ไม่ใช่การวินิจฉัยโรคแต่อย่างใด<br>
+      ในกรณีลงฝึก ตามงานวิจัยควรฝึกความถี่ 2-3 ครั้ง/สัปดาห์ ต่อเนื่องกัน 3 เดือนขึ้นไป</div>
+    </div>`;
+
+  /* inject into both visible area and hidden print area */
+  document.getElementById('pdfContent').innerHTML = paperHTML + '<div class="spacer"></div>';
+  let printArea = document.getElementById('pdfPrintArea');
+  if(!printArea){
+    printArea = document.createElement('div');
+    printArea.id = 'pdfPrintArea';
+    printArea.style.cssText = 'position:absolute;left:-9999px;top:0;width:800px;background:#fff;padding:40px;';
+    document.body.appendChild(printArea);
+  }
+  printArea.innerHTML = paperHTML;
+
+  /* set globals for download/LINE */
+  _pdfChildName = child;
+  _pdfLineSummary = `สวัสดีค่ะ คุณพ่อ/คุณแม่ของ${child} 🌧\n\nใบสรุปผลการประเมินพัฒนาการของน้องวันที่ ${dateD} พร้อมแล้วค่ะ\n\n📋 ผลโดยรวม: ${overall}\n📅 นัดติดตามผล: ${followup}\n\nกรุณาติดต่อ ${ot} หากมีข้อสงสัยนะคะ\n\nด้วยความนับถือ\nคลินิก Rainy Kids สาขา${branch}`;
+
+  document.getElementById('pdfViewTitle').textContent=`ใบสรุปผล — ${child}`;
+  closeForm();
+  document.getElementById('pdfView').classList.add('open');
+  window.scrollTo(0,0);
+}
+
+function closePdf(){document.getElementById('pdfView').classList.remove('open');}
+
+/* ─── PDF DOWNLOAD / PRINT / LINE ────────────────────────── */
+let _pdfChildName = '';
+let _pdfLineSummary = '';
+
+function downloadPDF(){
+  const btn = document.getElementById('btnDL');
+  const orig = btn.textContent;
+  btn.textContent = '⏳ กำลังสร้าง...';
+  btn.disabled = true;
+
+  const area = document.getElementById('pdfPrintArea');
+  if(!area){ btn.textContent=orig; btn.disabled=false; alert('ไม่พบเนื้อหาใบสรุปผล'); return; }
+
+  html2canvas(area, {
+    scale: 2,
+    useCORS: true,
+    backgroundColor: '#ffffff',
+    logging: false,
+    onclone: (doc) => {
+      doc.getElementById('pdfPrintArea').style.width = '800px';
+    }
+  }).then(canvas => {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+    const imgW = 210;
+    const imgH = (canvas.height * imgW) / canvas.width;
+    let y = 0;
+    const pageH = 297;
+    while(y < imgH){
+      if(y > 0) pdf.addPage();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, -y, imgW, imgH);
+      y += pageH;
+    }
+    const fname = `RainyKids_${_pdfChildName.replace(/\s/g,'_')}_${new Date().toLocaleDateString('th-TH').replace(/\//g,'-')}.pdf`;
+    pdf.save(fname);
+    btn.textContent = '✓ โหลดแล้ว!';
+    setTimeout(()=>{ btn.textContent=orig; btn.disabled=false; }, 2500);
+  }).catch(err => {
+    console.error(err);
+    btn.textContent = orig; btn.disabled = false;
+    alert('เกิดข้อผิดพลาด — ลองใช้ปุ่ม 🖨 พิมพ์แทนได้เลยค่ะ');
+  });
+}
+
+function printPDF(){
+  window.print();
+}
+
+function copyLineMsg(){
+  const msg = _pdfLineSummary || 'ใบสรุปผลของน้องพร้อมแล้วค่ะ กรุณาตรวจสอบในระบบ Rainy Kids';
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(msg).then(()=>{
+      const el = document.getElementById('lineCopied');
+      el.style.display='block';
+      setTimeout(()=>el.style.display='none', 3500);
+    });
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = msg; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    const el = document.getElementById('lineCopied');
+    el.style.display='block';
+    setTimeout(()=>el.style.display='none', 3500);
+  }
+}
+
+function sendProgress(){alert('ส่งลิ้งค์ใบสรุปผลผ่าน LINE สำเร็จ!');}
+function showPdf(id,data){
+  activeCase=CASES.find(x=>x.id===id);
+  const paperHTML=`
+    <div class="pdf-paper" style="font-family:'Sarabun',sans-serif;">
+      <div class="pdf-hdr"><div class="pdf-logo">🌧</div>
+      <div class="pdf-org"><div class="pdf-org-name">คลินิกกิจกรรมบำบัด เรนนี่คิดส์ Rainy Kids</div><div class="pdf-org-addr">สาขา ${data.branch} • โทร 062-954-5694</div></div></div>
+      <div class="pdf-title-box"><h2>ใบสรุปผลรายงานการประเมินพัฒนาการ/ทดสอบ</h2><p>คลินิกกิจกรรมบำบัด เรนนี่คิดส์ Rainy Kids</p></div>
+      <div class="pdf-info">
+        <div class="pi-cell"><div class="pi-lbl">ชื่อเด็ก</div><div class="pi-val">${data.child}</div></div>
+        <div class="pi-cell"><div class="pi-lbl">อายุ</div><div class="pi-val">${data.age} ปี</div></div>
+        <div class="pi-cell"><div class="pi-lbl">ผู้ประเมิน</div><div class="pi-val">${data.ot}</div></div>
+        <div class="pi-cell"><div class="pi-lbl">เลขที่ กบ.</div><div class="pi-val">${data.otno}</div></div>
+        <div class="pi-cell"><div class="pi-lbl">สาขา</div><div class="pi-val">${data.branch}</div></div>
+        <div class="pi-cell"><div class="pi-lbl">วันที่</div><div class="pi-val">${data.date}</div></div>
+      </div>
+      <div class="pdf-sec-hd">เหตุผลในการเข้ารับบริการ</div><div class="pdf-body">${data.reason}</div>
+      <div class="pdf-sec-hd">พฤติกรรมขณะเข้ารับการประเมิน</div><div class="pdf-body">${data.behavior||'ให้ความร่วมมือดี'}</div>
+      <div class="pdf-sec-hd">ผลการประเมิน Denver II — <span class="${data.overall.includes('ล่าช้า')?'r-late':data.overall.includes('สงสัย')?'r-sus':data.overall.includes('เร็ว')?'r-fast':'r-ok'}">${data.overall}</span></div>
+      <table class="denver-tbl"><thead><tr><th>ด้าน</th><th>ผล</th><th>อายุ(ปี)</th><th>ข้อที่ต้องติดตาม</th></tr></thead>
+      <tbody>${data.denver.map(d=>`<tr><td>${d.domain}</td><td><span class="${d.result.includes('ล่าช้า')?'r-late':d.result.includes('สงสัย')?'r-sus':d.result.includes('เร็ว')?'r-fast':'r-ok'}">${d.result}</span></td><td style="text-align:center">${d.dev}</td><td style="font-size:9px">${d.caution}</td></tr>`).join('')}</tbody></table>
+      <div class="pdf-sec-hd">การตอบสนองระบบบูรณาการประสาทความรู้สึก</div><div class="pdf-body">${data.sensory}</div>
+      <div class="pdf-sec-hd">ความสามารถที่ส่งผลกระทบ</div><div class="pdf-body">${data.impact||'ทักษะวิชาการ สมาธิ อารมณ์/พฤติกรรม'}</div>
+      <div class="pdf-sec-hd">Recommendation</div>
+      <div class="pdf-rec">${data.rec.replace(/\n/g,'<br>')}</div>
+      <div class="pdf-sec-hd">นัดติดตามผลวันที่</div><div class="pdf-body">${data.followup||'–'}</div>
+      <div class="pdf-sig"><div class="pdf-sig-box"><div class="sig-line"></div>
+      <div style="font-size:11px;color:#3D5A80;">(${data.ot})</div>
+      <div style="font-size:10px;color:#7B9AB2;">นักกิจกรรมบำบัด เลขที่ ${data.otno}</div></div></div>
+      <div class="pdf-note">* การประเมินทั้งหมดในครั้งนี้ เป็นเพียงการคัดกรองเบื้องต้นเท่านั้น ไม่ใช่การวินิจฉัยโรคแต่อย่างใด<br>ในกรณีลงฝึก ตามงานวิจัยควรฝึกความถี่ 2-3 ครั้ง/สัปดาห์ ต่อเนื่องกัน 3 เดือนขึ้นไป</div>
+    </div>`;
+
+  document.getElementById('pdfContent').innerHTML = paperHTML + '<div class="spacer"></div>';
+
+  let printArea = document.getElementById('pdfPrintArea');
+  if(!printArea){
+    printArea = document.createElement('div');
+    printArea.id = 'pdfPrintArea';
+    printArea.style.cssText = 'position:absolute;left:-9999px;top:0;width:800px;background:#fff;padding:40px;';
+    document.body.appendChild(printArea);
+  }
+  printArea.innerHTML = paperHTML;
+
+  _pdfChildName = data.child;
+  _pdfLineSummary = `สวัสดีค่ะ คุณพ่อ/คุณแม่ของ${data.child} 🌧\n\nใบสรุปผลการประเมินพัฒนาการของน้องวันที่ ${data.date} พร้อมแล้วค่ะ\n\n📋 ผลโดยรวม: ${data.overall}\n📅 นัดติดตามผล: ${data.followup||'–'}\n\nกรุณาติดต่อ ${data.ot} หากมีข้อสงสัยนะคะ\n\nด้วยความนับถือ\nคลินิก Rainy Kids สาขา${data.branch}`;
+
+  document.getElementById('pdfViewTitle').textContent=`ใบสรุปผล — ${data.child}`;
+  document.getElementById('pdfView').classList.add('open');
+  window.scrollTo(0,0);
+}
+
+function v(id){const el=document.getElementById(id);return el?el.value:'';}
+
+/* ════════════════════════════════════════════════
+   MODALS
+════════════════════════════════════════════════ */
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeMBg(e,id){if(e.target===document.getElementById(id))document.getElementById(id).classList.remove('open');}
+
+/* ══════════════════════════════════════════
+   STATE
+══════════════════════════════════════════ */
+let step = 0;
+const TOTAL_STEPS = 6;
+
+/* Data object — all 51 fields */
+const D = {
+  /* Step 1: ข้อมูลทั่วไป */
+  name:'', nick:'', dob:'', age:'', date_eval:'', branch:'ลำปาง',
+  parent:'', address:'', phone:'', assessment_type:'ครั้งแรก',
+  background:'', behavior:'',
+  /* Step 2: แบบประเมินที่ใช้ */
+  tools:[],
+  /* Step 3: ผล Denver II */
+  denver_overall:'',
+  ps_result:'', ps_age:'', ps_caution:'', ps_delayed:'', ps_noopp:'',
+  fm_result:'', fm_age:'', fm_caution:'', fm_delayed:'', fm_noopp:'',
+  lang_result:'', lang_age:'', lang_caution:'', lang_delayed:'', lang_noopp:'',
+  gm_result:'', gm_age:'', gm_caution:'', gm_delayed:'', gm_noopp:'',
+  other_dev:'',
+  /* Step 4: Sensory Profile */
+  sensory_profile_items:[],
+  prop_detail:'', prop_level:'',
+  vest_detail:'', vest_level:'',
+  tact_detail:'', tact_level:'',
+  muscle_strength:'', endurance:'', balance:'', coordination:'', eyehand:'', praxis:'',
+  lang_expressive:[], lang_receptive:[], emotional:'',
+  cognitive:'', academic:'',
+  /* Step 5: สรุปและข้อเสนอแนะ */
+  summary:'', recommendation:'',
+  /* Step 6: ลงชื่อ */
+  ot_name:'',
+};
+
+const BRANCHES = ['ลำปาง','แพร่','เชียงใหม่'];
+const OT_LIST = [
+  'กบ.ลภัสรดา เป็นมูล ก.บ. 944',
+  'กบ. วิรฏา สั่งสอน ก.บ. 1543',
+  'กบ. ภาควดี คำโย ก.บ. 1728',
+  'กบ. ศุชัญญา มูลกา ก.บ. 1726',
+  'กบ. นุดา ลุงกอ ก.บ. 1675',
+  'กบ.อริศรา วงค์จา ก.บ. 1811',
+  'กบ. ปรีชญาพร ไชยอ้าย ก.บ. 1888',
+  'กบ.ณัฏฐณิชา วัฒนาราม ก.บ. 1865',
+  'กบ.นายอนุสรณ์ มีบุญ ก.บ. 1923',
+];
+const TOOLS_LIST = [
+  'แบบประเมิน denver ll คัดกรองพัฒนาการเด็ก',
+  'SOSI-M แบบประเมินการสังเกตระบบบูรณาการประสาทความรู้สึกอย่างมีโครงสร้าง',
+  'Sensory profile',
+  'Snap-IV คัดกรองสมาธิสั้น',
+  'M-CHAT คัดกรองออทิสติก',
+  'DTVP-3',
+  'แบบประเมินไอคิว CPM',
+  'แบบประเมินไอคิว SPM',
+  'แบบคัดกรองความเสี่ยงซึมเศร้า',
+  'แบบคัดกรองการบกพร่องการเรียนรู้',
+];
+const DENVER_RESULTS = [
+  {val:'Normal',label:'Normal ปกติ'},
+  {val:'Advance',label:'เร็วกว่าวัย Advance Item'},
+  {val:'Caution',label:'มีข้อควรระวัง (Caution)'},
+  {val:'Delayed',label:'มีข้อล่าช้า (Delayed)'},
+  {val:'NoOpp',label:'ไม่มีโอกาสได้ทำ (No Opportunity)'},
+  {val:'Untestable',label:'ประเมินไม่ได้ (Untestable)'},
+];
+const SENSORY_ITEMS_DIFF = [
+  'ระบบการมองเห็น — แตกต่างจากวัยเดียวกัน ส่งผลต่อการตอบสนองการมองเห็น',
+  'ระบบการได้ยิน — แตกต่างจากวัยเดียวกัน ส่งผลต่อการตอบสนองการได้ยิน',
+  'ระบบรับสัมผัส (Tactile) — แตกต่างจากวัยเดียวกัน เช่น หลีกเลี่ยงทราย หญ้า ตัดผมยาก',
+  'สมาธิ — แตกต่างจากวัยเดียวกัน ส่งผลต่อความสามารถจดจ่อในกิจกรรม',
+  'ระบบการเคลื่อนไหวร่างกาย — แตกต่างจากวัยเดียวกัน ส่งผลต่อการรับรู้ทิศทางและตำแหน่ง',
+];
+const SENSORY_ITEMS_NORMAL = [
+  'ระบบการมองเห็น — ไม่มีความแตกต่างจากวัยเดียวกัน',
+  'ระบบการได้ยิน — ไม่มีความแตกต่างจากวัยเดียวกัน',
+  'ระบบรับสัมผัส (Tactile) — ไม่มีความแตกต่างจากวัยเดียวกัน',
+  'สมาธิ — ไม่มีความแตกต่างจากวัยเดียวกัน',
+  'ระบบการเคลื่อนไหวร่างกาย — ไม่มีความแตกต่างจากวัยเดียวกัน',
+];
+const LEVELS = [
+  {val:'ดีมาก',cls:'good',label:'ระดับดีมาก'},
+  {val:'ดี',cls:'good',label:'ระดับดี'},
+  {val:'ปานกลาง',cls:'mid',label:'ระดับปานกลาง'},
+  {val:'พอใช้',cls:'low',label:'ระดับพอใช้'},
+];
+const LANG_EXP = [
+  'ออกเสียงคำที่มีความหมายคำแรก มีท่าทางประกอบ เริ่มสะสมคำศัพท์',
+  'นำคำ 2-3 คำมาต่อกันเป็นวลีสั้นๆ เริ่มถามชื่อสิ่งของ',
+  'พูดเป็นประโยค 4-5 คำ เล่าเรื่องที่เพิ่งเกิดขึ้น คนนอกฟังเข้าใจ >75%',
+  'ใช้ประโยคซับซ้อน เชื่อมด้วย "และ" "แต่" ถามว่า "ทำไม" เล่าเรื่องมีจุดเริ่มต้นและตอนจบ',
+  'ออกเสียงพยัญชนะชัดเกือบทั้งหมด บอกชื่อ-ที่อยู่ของตัวเองได้ ใช้ไวยากรณ์ถูกต้อง',
+];
+const LANG_REC = [
+  'ทำตามคำสั่งง่ายๆ ขั้นตอนเดียว ชี้อวัยวะตามบอกได้',
+  'เข้าใจคำสั่ง 2 ขั้นตอน เข้าใจคำคุณศัพท์พื้นฐาน ร้อน-หนาว ใหญ่-เล็ก',
+  'เข้าใจ "ใคร" "อะไร" "ที่ไหน" เข้าใจคำบุพบทตำแหน่ง บน ใต้ ใน',
+  'เข้าใจลำดับเวลา ทำตามคำสั่งซับซ้อน 3 ขั้นตอน',
+  'เข้าใจภาษานามธรรม กฎกติกาเกม ฟังนิทานยาวๆ ได้',
+];
+
+/* ══════════════════════════════════════════
+   STEP DEFINITIONS
+══════════════════════════════════════════ */
+const STEPS = [
+  {title:'ข้อมูลทั่วไป', icon:'📋'},
+  {title:'แบบประเมินที่ใช้', icon:'🔬'},
+  {title:'ผล Denver II', icon:'🧠'},
+  {title:'Sensory & Physical', icon:'💪'},
+  {title:'Language & Cognitive', icon:'💬'},
+  {title:'สรุปและลงชื่อ', icon:'✍️'},
+];
+
+/* ══════════════════════════════════════════
+   RENDER ENGINE
+══════════════════════════════════════════ */
+function renderStep(){
+  updateUI();
+  const fw = document.getElementById('formWrap');
+  switch(step){
+    case 0: fw.innerHTML = renderStep0(); break;
+    case 1: fw.innerHTML = renderStep1(); break;
+    case 2: fw.innerHTML = renderStep2(); break;
+    case 3: fw.innerHTML = renderStep3(); break;
+    case 4: fw.innerHTML = renderStep4(); break;
+    case 5: fw.innerHTML = renderStep5(); break;
+  }
+  fw.scrollTop = 0;
+  window.scrollTo(0,0);
+}
+
+function updateUI(){
+  /* progress */
+  const pct = Math.round((step/(TOTAL_STEPS-1))*100);
+  document.getElementById('progFill').style.width = pct+'%';
+  document.getElementById('progLabel').textContent = `ขั้นตอน ${step+1}/${TOTAL_STEPS} — ${STEPS[step].icon} ${STEPS[step].title}`;
+  document.getElementById('topbarTitle').textContent = STEPS[step].title;
+  /* dots */
+  let dots='';
+  for(let i=0;i<TOTAL_STEPS;i++) dots+=`<div class="dot ${i===step?'on':i<step?'done':''}"></div>`;
+  document.getElementById('stepDots').innerHTML=dots;
+  /* buttons */
+  document.getElementById('btnPrev').style.display = step>0?'':'none';
+  const btnNext = document.getElementById('btnNext');
+  if(step===TOTAL_STEPS-1){ btnNext.innerHTML='📄 สร้างใบสรุปผล'; }
+  else { btnNext.innerHTML='ถัดไป →'; }
+  /* child banner */
+  const nm = D.name||'ยังไม่ได้กรอกชื่อ';
+  document.getElementById('childNameDisplay').textContent = nm;
+  document.getElementById('childAva').textContent = nm.replace(/ด\.[ชญ]\.|เด็กชาย|เด็กหญิง/g,'').trim()[0]||'?';
+  document.getElementById('childSubDisplay').textContent = [D.age?'อายุ '+D.age+' ปี':'', D.branch||''].filter(Boolean).join(' • ') || 'กรอกข้อมูลด้านล่าง';
+}
+
+/* ── STEP 0: ข้อมูลทั่วไป (Q1-12) ── */
+function renderStep0(){
+  return `
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">👤</span><h3>ข้อมูลเด็กและผู้ปกครอง</h3></div>
+    <div class="f-section-body">
+      <div class="f-row2">
+        <div class="f-field">
+          <div class="f-label">ชื่อ-นามสกุล (เด็ก)</div>
+          <input type="text" id="q_name" value="${D.name}" placeholder="ด.ช./ด.ญ. ชื่อ นามสกุล" oninput="D.name=this.value;updateUI()"/>
+        </div>
+        <div class="f-field">
+          <div class="f-label">ชื่อเล่น <span class="f-req">*</span></div>
+          <input type="text" id="q_nick" value="${D.nick}" placeholder="ชื่อเล่น" oninput="D.nick=this.value"/>
+        </div>
+      </div>
+      <div class="f-row2">
+        <div class="f-field">
+          <div class="f-label">วัน เดือน ปี เกิด <span class="f-req">*</span></div>
+          <div class="f-hint">ตัวอย่าง: 7 มกราคม 2019</div>
+          <input type="date" id="q_dob" value="${D.dob}" oninput="D.dob=this.value;calcAge()"/>
+        </div>
+        <div class="f-field">
+          <div class="f-label">อายุ</div>
+          <input type="text" id="q_age" value="${D.age}" placeholder="เช่น 4.06 ปี" oninput="D.age=this.value;updateUI()"/>
+        </div>
+      </div>
+      <div class="f-row2">
+        <div class="f-field">
+          <div class="f-label">วันที่ทำการประเมิน <span class="f-req">*</span></div>
+          <input type="date" id="q_date" value="${D.date_eval}" oninput="D.date_eval=this.value"/>
+        </div>
+        <div class="f-field">
+          <div class="f-label">สาขา <span class="f-req">*</span></div>
+          <select id="q_branch" onchange="D.branch=this.value">
+            ${BRANCHES.map(b=>`<option value="${b}" ${D.branch===b?'selected':''}>${b}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="f-field">
+        <div class="f-label">การประเมิน <span class="f-req">*</span></div>
+        <div class="radio-group" style="flex-direction:row;gap:8px;">
+          ${['ครั้งแรก','ประเมินซ้ำ'].map(v=>`
+          <label class="radio-opt" style="flex:1">
+            <input type="radio" name="assessment_type" value="${v}" ${D.assessment_type===v?'checked':''} onchange="D.assessment_type=this.value"/>
+            <span class="radio-label">${v}</span>
+          </label>`).join('')}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">👨‍👩‍👧</span><h3>ข้อมูลผู้ปกครอง</h3></div>
+    <div class="f-section-body">
+      <div class="f-field">
+        <div class="f-label">ชื่อผู้ปกครอง</div>
+        <input type="text" id="q_parent" value="${D.parent}" placeholder="ชื่อ-นามสกุลผู้ปกครอง" oninput="D.parent=this.value"/>
+      </div>
+      <div class="f-field">
+        <div class="f-label">เบอร์โทรศัพท์</div>
+        <input type="tel" id="q_phone" value="${D.phone}" placeholder="0XX-XXX-XXXX" oninput="D.phone=this.value"/>
+      </div>
+      <div class="f-field">
+        <div class="f-label">ที่อยู่</div>
+        <textarea id="q_address" placeholder="ที่อยู่ติดต่อได้" oninput="D.address=this.value">${D.address}</textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">📝</span><h3>ข้อมูลประวัติและพฤติกรรม</h3></div>
+    <div class="f-section-body">
+      <div class="f-field">
+        <div class="f-label">ข้อมูลประวัติพื้นฐาน</div>
+        <textarea id="q_background" placeholder="ประวัติพัฒนาการ ประวัติการรักษา ฯลฯ" oninput="D.background=this.value">${D.background}</textarea>
+      </div>
+      <div class="f-field">
+        <div class="f-label">พฤติกรรมขณะประเมินจากการสังเกตและการสัมภาษณ์ผู้ดูแล</div>
+        <textarea id="q_behavior" placeholder="เช่น ให้ความร่วมมือดี, ไม่มั่นใจในการทำกิจกรรม..." oninput="D.behavior=this.value">${D.behavior}</textarea>
+      </div>
+    </div>
+  </div>
+  <div class="df-spacer"></div>`;
+}
+
+/* ── STEP 1: แบบประเมินที่ใช้ (Q13) ── */
+function renderStep1(){
+  return `
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">🔬</span><h3>แบบประเมินที่ใช้ <span class="f-req">*</span></h3></div>
+    <div class="f-section-body">
+      <div class="f-hint">เลือกได้มากกว่าหนึ่งรายการ</div>
+      <div class="check-group">
+        ${TOOLS_LIST.map(t=>`
+        <label class="check-opt">
+          <input type="checkbox" value="${t}" ${D.tools.includes(t)?'checked':''} onchange="toggleArr('tools',this.value,this.checked)"/>
+          <span class="check-label">${t}</span>
+        </label>`).join('')}
+      </div>
+    </div>
+  </div>
+  <div class="df-spacer"></div>`;
+}
+
+/* ── STEP 2: Denver II (Q14-34) ── */
+function renderStep2(){
+  const domains = [
+    {key:'ps', label:'Personal-Social สังคมและการช่วยเหลือตัวเอง', q:[14,15,16,17,18]},
+    {key:'fm', label:'Fine Motor กล้ามเนื้อมัดเล็กและปรับตัว', q:[20,21,22,23,24]},
+    {key:'lang', label:'Language การสื่อสาร', q:[25,26,27,28,29]},
+    {key:'gm', label:'Gross Motor กล้ามเนื้อมัดใหญ่', q:[30,31,32,33,34]},
+  ];
+
+  const overallOpts = [
+    {val:'พัฒนาการปกติ Normal',label:'พัฒนาการปกติ Normal'},
+    {val:'สงสัยล่าช้า Suspect',label:'สงสัยล่าช้า Suspect'},
+    {val:'ไม่สามารถประเมินได้ Untestable',label:'ไม่สามารถประเมินได้ Untestable'},
+  ];
+
+  let html=`
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">🧠</span><h3>ผลจากแบบประเมิน DENVER II ทั้ง 4 ด้าน</h3></div>
+    <div class="f-section-body">
+      <div class="f-field">
+        <div class="f-label">ผลแบบประเมิน DENVER II (ภาพรวม)</div>
+        <div class="radio-group">
+          ${overallOpts.map(o=>`
+          <label class="radio-opt">
+            <input type="radio" name="denver_overall" value="${o.val}" ${D.denver_overall===o.val?'checked':''} onchange="D.denver_overall=this.value"/>
+            <span class="radio-label">${o.label}</span>
+          </label>`).join('')}
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  domains.forEach(dom=>{
+    html += `
+    <div class="f-section">
+      <div class="f-section-hd"><span class="ico">📊</span><h3>${dom.label}</h3></div>
+      <div class="f-section-body">
+        <div class="f-field">
+          <div class="f-label">ผลการประเมิน ${dom.label.split(' ')[0]}-${dom.label.split(' ')[1]||''}</div>
+          <div class="radio-group">
+            ${DENVER_RESULTS.map(r=>`
+            <label class="radio-opt">
+              <input type="radio" name="${dom.key}_result" value="${r.val}" ${D[dom.key+'_result']===r.val?'checked':''} onchange="D['${dom.key}_result']=this.value"/>
+              <span class="radio-label">${r.label}</span>
+            </label>`).join('')}
+          </div>
+        </div>
+        <div class="den-row">
+          <div class="den-field f-field">
+            <label>ผลอายุพัฒนาการ (ปี)</label>
+            <input type="text" placeholder="เช่น 3.06" value="${D[dom.key+'_age']||''}" oninput="D['${dom.key}_age']=this.value"/>
+          </div>
+          <div class="den-field f-field">
+            <label>ข้อที่ไม่มีโอกาสได้ทำ</label>
+            <input type="text" placeholder="ระบุข้อ..." value="${D[dom.key+'_noopp']||''}" oninput="D['${dom.key}_noopp']=this.value"/>
+          </div>
+        </div>
+        <div class="f-field">
+          <label class="f-label">ข้อควรระวัง (Caution item)</label>
+          <textarea placeholder="ระบุข้อที่ควรระวัง..." oninput="D['${dom.key}_caution']=this.value">${D[dom.key+'_caution']||''}</textarea>
+        </div>
+        <div class="f-field">
+          <label class="f-label">ข้อพัฒนาการล่าช้า (Delayed item)</label>
+          <textarea placeholder="ระบุข้อที่ล่าช้า..." oninput="D['${dom.key}_delayed']=this.value">${D[dom.key+'_delayed']||''}</textarea>
+        </div>
+      </div>
+    </div>`;
+  });
+
+  html += `
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">📌</span><h3>ผลพัฒนาการด้านอื่นๆ</h3></div>
+    <div class="f-section-body">
+      <div class="f-field">
+        <textarea placeholder="ระบุผลพัฒนาการด้านอื่นๆ..." oninput="D.other_dev=this.value">${D.other_dev||''}</textarea>
+      </div>
+    </div>
+  </div>
+  <div class="df-spacer"></div>`;
+  return html;
+}
+
+/* ── STEP 3: Sensory & Physical (Q35-44) ── */
+function renderStep3(){
+  const funcFields = [
+    {key:'muscle_strength', label:'ความแข็งแรงของกล้ามเนื้อ Muscle strength'},
+    {key:'endurance',       label:'ความทนทานของกล้ามเนื้อ Endurance'},
+    {key:'balance',         label:'ความสมดุลการทรงตัว Balance'},
+    {key:'coordination',    label:'สหสัมพันธ์การเคลื่อนไหว Coordination'},
+    {key:'eyehand',         label:'สหสัมพันธ์ตาและมือ Eye-hand coordination'},
+    {key:'praxis',          label:'การวางแผนการเคลื่อนไหว Praxis'},
+  ];
+
+  let html = `
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">🎯</span><h3>ผล Sensory Profile — การประมวลผลบูรณาการประสาทความรู้สึก</h3></div>
+    <div class="f-section-body">
+      <div class="f-hint">เลือกได้มากกว่าหนึ่งรายการ</div>
+      <div style="margin-bottom:8px;font-size:12px;font-weight:600;color:var(--r1);">🔴 มีความแตกต่างจากวัยเดียวกัน</div>
+      <div class="check-group">
+        ${SENSORY_ITEMS_DIFF.map(t=>`
+        <label class="check-opt">
+          <input type="checkbox" value="${t}" ${D.sensory_profile_items.includes(t)?'checked':''} onchange="toggleArr('sensory_profile_items',this.value,this.checked)"/>
+          <span class="check-label" style="font-size:12px">${t}</span>
+        </label>`).join('')}
+      </div>
+      <div style="margin:10px 0 8px;font-size:12px;font-weight:600;color:var(--g1);">🟢 ไม่มีความแตกต่างจากวัยเดียวกัน</div>
+      <div class="check-group">
+        ${SENSORY_ITEMS_NORMAL.map(t=>`
+        <label class="check-opt">
+          <input type="checkbox" value="${t}" ${D.sensory_profile_items.includes(t)?'checked':''} onchange="toggleArr('sensory_profile_items',this.value,this.checked)"/>
+          <span class="check-label" style="font-size:12px">${t}</span>
+        </label>`).join('')}
+      </div>
+    </div>
+  </div>
+
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">💪</span><h3>การทำงานของระบบบูรณาการประสาทความรู้สึก</h3></div>
+    <div class="f-section-body">
+      ${['Proprioceptive','Vestibular','Tactile'].map((sys,i)=>{
+        const keys = ['prop','vest','tact'];
+        const k = keys[i];
+        const descs = [
+          'ระบบรับรู้ เอ็น กล้ามเนื้อ ข้อต่อ (Proprioceptive) — ช่วยรับรู้ตำแหน่งและการเคลื่อนไหวของร่างกายโดยไม่ใช้สายตา',
+          'ระบบการทรงตัวและการเคลื่อนไหว (Vestibular) — มีบทบาทต่อสมาธิ การรับรู้ทิศทาง และพัฒนาการด้านภาษา',
+          'ระบบรับความรู้สึกสัมผัส (Tactile) — ช่วยรับรู้สัมผัสจากผิวหนัง แรงกด อุณหภูมิ และพื้นผิวต่างๆ',
+        ];
+        return `
+        <div class="denver-domain">
+          <div class="denver-domain-name">${descs[i]}</div>
+          <div class="f-field">
+            <label class="f-label">ระดับการตอบสนอง</label>
+            <div class="level-opts">
+              ${['ตอบสนองต่ำ','ตอบสนองปานกลาง','ตอบสนองเหมาะสม','ตอบสนองไว'].map(lv=>`
+              <label class="level-opt ${lv==='ตอบสนองเหมาะสม'?'good':lv==='ตอบสนองต่ำ'||lv==='ตอบสนองไว'?'low':'mid'}">
+                <input type="radio" name="${k}_level" value="${lv}" ${D[k+'_level']===lv?'checked':''} onchange="D['${k}_level']=this.value"/>
+                <span>${lv}</span>
+              </label>`).join('')}
+            </div>
+          </div>
+          <div class="f-field">
+            <label class="f-label">รายละเอียด</label>
+            <textarea placeholder="อธิบายพฤติกรรมที่พบ..." oninput="D['${k}_detail']=this.value">${D[k+'_detail']||''}</textarea>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>
+
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">🏃</span><h3>Physical Function — ทักษะการเคลื่อนไหวร่างกาย</h3></div>
+    <div class="f-section-body">
+      ${funcFields.map(f=>`
+      <div class="f-field">
+        <div class="f-label">${f.label}</div>
+        <div class="level-opts">
+          ${LEVELS.map(lv=>`
+          <label class="level-opt ${lv.cls}">
+            <input type="radio" name="${f.key}" value="${lv.val}" ${D[f.key]===lv.val?'checked':''} onchange="D['${f.key}']=this.value"/>
+            <span>${lv.label}</span>
+          </label>`).join('')}
+        </div>
+        <textarea style="margin-top:6px;" placeholder="รายละเอียดเพิ่มเติม..." oninput="D['${f.key}_detail']=this.value">${D[f.key+'_detail']||''}</textarea>
+      </div>`).join('')}
+    </div>
+  </div>
+  <div class="df-spacer"></div>`;
+  return html;
+}
+
+/* ── STEP 4: Language & Cognitive (Q45-50) ── */
+function renderStep4(){
+  return `
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">💬</span><h3>Language Skills: Expressive — การส่งออกภาษา</h3></div>
+    <div class="f-section-body">
+      <div class="f-hint">เลือกได้มากกว่าหนึ่งรายการ</div>
+      <div class="check-group">
+        ${LANG_EXP.map(t=>`
+        <label class="check-opt">
+          <input type="checkbox" value="${t}" ${D.lang_expressive.includes(t)?'checked':''} onchange="toggleArr('lang_expressive',this.value,this.checked)"/>
+          <span class="check-label" style="font-size:12px">${t}</span>
+        </label>`).join('')}
+      </div>
+    </div>
+  </div>
+
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">👂</span><h3>Language Skills: Receptive — การรับคำสั่งภาษา</h3></div>
+    <div class="f-section-body">
+      <div class="f-hint">เลือกได้มากกว่าหนึ่งรายการ</div>
+      <div class="check-group">
+        ${LANG_REC.map(t=>`
+        <label class="check-opt">
+          <input type="checkbox" value="${t}" ${D.lang_receptive.includes(t)?'checked':''} onchange="toggleArr('lang_receptive',this.value,this.checked)"/>
+          <span class="check-label" style="font-size:12px">${t}</span>
+        </label>`).join('')}
+      </div>
+    </div>
+  </div>
+
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">😊</span><h3>Emotional & Behavioral Function — พฤติกรรมและอารมณ์</h3></div>
+    <div class="f-section-body">
+      <div class="f-field">
+        <textarea placeholder="อธิบายพฤติกรรมและอารมณ์ที่พบ..." oninput="D.emotional=this.value" rows="4">${D.emotional||''}</textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">🧩</span><h3>Cognitive & Perception — กระบวนความคิดความเข้าใจและการรับรู้พื้นฐาน</h3></div>
+    <div class="f-section-body">
+      <div class="f-field">
+        <div class="f-label">ระดับ Cognitive & Perception</div>
+        <div class="level-opts">
+          ${LEVELS.map(lv=>`
+          <label class="level-opt ${lv.cls}">
+            <input type="radio" name="cognitive" value="${lv.val}" ${D.cognitive===lv.val?'checked':''} onchange="D.cognitive=this.value"/>
+            <span>${lv.label}</span>
+          </label>`).join('')}
+        </div>
+      </div>
+      <div class="f-field">
+        <textarea placeholder="รายละเอียดเพิ่มเติม..." oninput="D.cognitive_detail=this.value">${D.cognitive_detail||''}</textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">📚</span><h3>Academic — วิชาการ</h3></div>
+    <div class="f-section-body">
+      <div class="f-field">
+        <textarea placeholder="สรุปผลวิชาการ การอ่าน การเขียน การคำนวณ..." oninput="D.academic=this.value" rows="4">${D.academic||''}</textarea>
+      </div>
+    </div>
+  </div>
+  <div class="df-spacer"></div>`;
+}
+
+/* ── STEP 5: สรุป + ลงชื่อ (Q50-51) ── */
+function renderStep5(){
+  return `
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">📋</span><h3>สรุปและข้อเสนอแนะ</h3></div>
+    <div class="f-section-body">
+      <div class="f-field">
+        <div class="f-label">สรุปผลการประเมินโดยรวม</div>
+        <textarea rows="5" placeholder="สรุปผลการประเมินทั้งหมด ปัญหาที่พบ จุดแข็ง..." oninput="D.summary=this.value">${D.summary||''}</textarea>
+      </div>
+      <div class="f-field">
+        <div class="f-label">Recommendation — คำแนะนำ</div>
+        <textarea rows="6" placeholder="แนะนำการฝึกกิจกรรมบำบัด แนวทางการส่งเสริมพัฒนาการ ความถี่..." oninput="D.recommendation=this.value">${D.recommendation||''}</textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="f-section">
+    <div class="f-section-hd"><span class="ico">✍️</span><h3>ลงชื่อผู้ประเมิน <span class="f-req">*</span></h3></div>
+    <div class="f-section-body">
+      <div class="f-field">
+        <div class="f-label">เลือกชื่อผู้ประเมิน</div>
+        <div class="radio-group">
+          ${OT_LIST.map(ot=>`
+          <label class="radio-opt">
+            <input type="radio" name="ot_name" value="${ot}" ${D.ot_name===ot?'checked':''} onchange="D.ot_name=this.value"/>
+            <span class="radio-label">${ot}</span>
+          </label>`).join('')}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="df-spacer"></div>`;
+}
+
+/* ══════════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════════ */
+function nextStep(){
+  if(step < TOTAL_STEPS-1){ step++; renderStep(); }
+  else { buildAndShowPDF(); }
+}
+function prevStep(){
+  if(step>0){ step--; renderStep(); }
+}
+
+/* ══════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════ */
+function toggleArr(key, val, checked){
+  if(!D[key]) D[key]=[];
+  if(checked){ if(!D[key].includes(val)) D[key].push(val); }
+  else { D[key]=D[key].filter(x=>x!==val); }
+}
+function calcAge(){
+  if(!D.dob) return;
+  const bd=new Date(D.dob); const now=new Date();
+  const yrs=now.getFullYear()-bd.getFullYear();
+  const mos=now.getMonth()-bd.getMonth();
+  const totalM=yrs*12+mos;
+  const y=Math.floor(totalM/12); const m=totalM%12;
+  D.age = `${y}.${String(m).padStart(2,'0')}`;
+  const el=document.getElementById('q_age');
+  if(el) el.value=D.age;
+  updateUI();
+}
+function lvClass(val){
+  if(val==='ดีมาก'||val==='ดี') return 'lv-good';
+  if(val==='ปานกลาง') return 'lv-mid';
+  if(val==='พอใช้') return 'lv-low';
+  return '';
+}
+function resultBadge(val){
+  const map={Normal:'br-ok',Advance:'br-fast',Caution:'br-sus',Delayed:'br-late',NoOpp:'br-unt',Untestable:'br-unt'};
+  const lbl={Normal:'ปกติ',Advance:'เร็วกว่าวัย',Caution:'ควรระวัง',Delayed:'ล่าช้า',NoOpp:'ไม่มีโอกาส',Untestable:'ประเมินไม่ได้'};
+  return `<span class="badge-result ${map[val]||''}">${lbl[val]||val||'–'}</span>`;
+}
+function fmtDate(d){
+  if(!d) return '–';
+  const dt=new Date(d);
+  return dt.toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'});
+}
+
+/* ══════════════════════════════════════════
+   PDF BUILDER
+══════════════════════════════════════════ */
+function buildAndShowPDF(){
+  const paper = buildPDFHTML();
+  const out = document.getElementById('pdfOutput');
+  out.style.display='block';
+  out.innerHTML = paper;
+  document.getElementById('formWrap').innerHTML=`
+    <div style="text-align:center;padding:30px 20px;">
+      <div style="font-size:48px;margin-bottom:12px;">✅</div>
+      <div style="font-size:17px;font-weight:600;color:var(--b1);margin-bottom:6px;">ใบสรุปผลพร้อมแล้ว!</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:20px;">กดปุ่มด้านล่างเพื่อดาวน์โหลดหรือพิมพ์</div>
+      <div style="display:flex;flex-direction:column;gap:10px;max-width:280px;margin:0 auto;">
+        <button onclick="downloadPDF()" style="background:var(--b1);color:#fff;border:none;border-radius:var(--rad-sm);padding:13px;font-family:Sarabun;font-size:15px;font-weight:600;cursor:pointer;box-shadow:var(--glow);">⬇ ดาวน์โหลด PDF</button>
+        <button onclick="printPDF()" style="background:var(--card);color:var(--b1);border:1.5px solid var(--b1);border-radius:var(--rad-sm);padding:12px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;">🖨 พิมพ์ใบสรุปผล</button>
+        <button onclick="copyLINE()" style="background:var(--y2);color:#7a5c00;border:1.5px solid var(--y1);border-radius:var(--rad-sm);padding:12px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;">📤 คัดลอกข้อความ LINE</button>
+        <button onclick="resetForm()" style="background:var(--card);color:var(--text3);border:1px solid var(--b4);border-radius:var(--rad-sm);padding:10px;font-family:Sarabun;font-size:13px;cursor:pointer;">↩ กรอกใบสรุปผลใหม่</button>
+      </div>
+    </div>`;
+  document.getElementById('submitBar').style.display='none';
+  document.getElementById('btnGenPDF').style.display='flex';
+  window.scrollTo(0,0);
+}
+
+function buildPDFHTML(){
+  const domains=[
+    {key:'ps',label:'Personal-Social สังคมและการช่วยเหลือตัวเอง'},
+    {key:'fm',label:'Fine Motor กล้ามเนื้อมัดเล็กและปรับตัว'},
+    {key:'lang',label:'Language การสื่อสาร'},
+    {key:'gm',label:'Gross Motor กล้ามเนื้อมัดใหญ่'},
+  ];
+  const sensoryDiff=D.sensory_profile_items.filter(i=>i.includes('แตกต่างจากวัยเดียวกัน'));
+  const sensoryOk=D.sensory_profile_items.filter(i=>i.includes('ไม่มีความแตกต่าง'));
+  const funcFields=[
+    {key:'muscle_strength',label:'ความแข็งแรงกล้ามเนื้อ'},
+    {key:'endurance',label:'ความทนทาน'},
+    {key:'balance',label:'การทรงตัว'},
+    {key:'coordination',label:'Coordination'},
+    {key:'eyehand',label:'Eye-hand'},
+    {key:'praxis',label:'Praxis'},
+  ];
+
+  return `<div class="pdf-paper">
+  <div class="pdf-header">
+    <div class="pdf-logo-box">🌧</div>
+    <div class="pdf-org">
+      <div class="pdf-org-name">คลินิกการประกอบโรคศิลปะสาขากิจกรรมบำบัด เรนนี่คิดส์ Rainy Kids</div>
+      <div class="pdf-org-addr">สาขา ${D.branch||'–'}</div>
+    </div>
+  </div>
+
+  <div class="pdf-title-box">
+    <h1>รายงานการประเมินทางกิจกรรมบำบัด</h1>
+    <p>OCCUPATIONAL THERAPY REPORT — คลินิกกิจกรรมบำบัด เรนนี่คิดส์ Rainy Kids</p>
+  </div>
+
+  <div class="pdf-info-grid">
+    <div class="pi-cell"><div class="pi-lbl">ชื่อ-นามสกุล</div><div class="pi-val">${D.name||'–'}</div></div>
+    <div class="pi-cell"><div class="pi-lbl">ชื่อเล่น</div><div class="pi-val">${D.nick||'–'}</div></div>
+    <div class="pi-cell"><div class="pi-lbl">วันเกิด / อายุ</div><div class="pi-val">${fmtDate(D.dob)} (${D.age||'–'} ปี)</div></div>
+    <div class="pi-cell"><div class="pi-lbl">วันที่ประเมิน</div><div class="pi-val">${fmtDate(D.date_eval)}</div></div>
+    <div class="pi-cell"><div class="pi-lbl">การประเมิน</div><div class="pi-val">${D.assessment_type||'–'}</div></div>
+    <div class="pi-cell"><div class="pi-lbl">สาขา</div><div class="pi-val">${D.branch||'–'}</div></div>
+    <div class="pi-cell"><div class="pi-lbl">ชื่อผู้ปกครอง</div><div class="pi-val">${D.parent||'–'}</div></div>
+    <div class="pi-cell"><div class="pi-lbl">เบอร์โทร</div><div class="pi-val">${D.phone||'–'}</div></div>
+  </div>
+
+  ${D.background?`<div class="pdf-sec-hd">ข้อมูลประวัติพื้นฐาน</div><div class="pdf-body">${D.background}</div>`:''}
+
+  <div class="pdf-sec-hd">พฤติกรรมขณะเข้ารับการประเมิน</div>
+  <div class="pdf-body">${D.behavior||'–'}</div>
+
+  <div class="pdf-sec-hd">แบบทดสอบและแบบประเมินที่ใช้</div>
+  <div class="pdf-body">${D.tools.length?D.tools.join(', '):'–'}</div>
+
+  <div class="pdf-sec-hd">ผลการประเมินพัฒนาการโดยรวม Denver II &nbsp;
+    <span class="badge-result ${D.denver_overall.includes('ปกติ')?'br-ok':D.denver_overall.includes('สงสัย')?'br-sus':'br-unt'}">${D.denver_overall||'–'}</span>
+  </div>
+  <table class="pdf-denver-tbl">
+    <thead><tr><th>พัฒนาการด้าน</th><th>ผล</th><th>อายุพัฒ.(ปี)</th><th>ข้อควรระวัง/Caution</th><th>ข้อล่าช้า/Delayed</th></tr></thead>
+    <tbody>
+      ${domains.map(d=>`<tr>
+        <td><b>${d.label}</b></td>
+        <td>${resultBadge(D[d.key+'_result'])}</td>
+        <td style="text-align:center">${D[d.key+'_age']||'–'}</td>
+        <td style="font-size:9px">${D[d.key+'_caution']||'–'}</td>
+        <td style="font-size:9px">${D[d.key+'_delayed']||'–'}</td>
+      </tr>`).join('')}
+    </tbody>
+  </table>
+  ${D.other_dev?`<div class="pdf-body" style="margin-top:5px;font-size:10px;">ผลพัฒนาการด้านอื่นๆ: ${D.other_dev}</div>`:''}
+
+  ${sensoryDiff.length?`
+  <div class="pdf-sec-hd">ผล Sensory Profile — มีความแตกต่างจากวัยเดียวกัน</div>
+  <div class="pdf-sensory-grid">${sensoryDiff.map(s=>`<div class="pdf-sensory-item">🔴 ${s.split('—')[0].trim()}</div>`).join('')}</div>`:''}
+  ${sensoryOk.length?`
+  <div class="pdf-body" style="margin-top:4px;font-size:10px;color:#1E9E6B;">✅ ไม่มีความแตกต่าง: ${sensoryOk.map(s=>s.split('—')[0].trim()).join(', ')}</div>`:''}
+
+  <div class="pdf-sec-hd">การทำงานของระบบบูรณาการประสาทความรู้สึก</div>
+  ${['prop','vest','tact'].map((k,i)=>{
+    const labels=['Proprioceptive (เอ็น กล้ามเนื้อ ข้อต่อ)','Vestibular (การทรงตัวและการเคลื่อนไหว)','Tactile (การสัมผัส)'];
+    return D[k+'_level']||D[k+'_detail']?`<div class="pdf-body"><b>${labels[i]}:</b> ${D[k+'_level']||''}${D[k+'_detail']?' — '+D[k+'_detail']:''}</div>`:'';
+  }).join('')}
+
+  <div class="pdf-sec-hd">Physical Function — ทักษะการเคลื่อนไหวร่างกาย</div>
+  <div class="pdf-func-grid">
+    ${funcFields.map(f=>`<div class="pdf-func-cell">
+      <div class="pdf-func-label">${f.label}</div>
+      <div class="pdf-func-val ${lvClass(D[f.key])}">${D[f.key]||'–'}</div>
+      ${D[f.key+'_detail']?`<div style="font-size:9px;color:#3D5A80;margin-top:2px;">${D[f.key+'_detail']}</div>`:''}
+    </div>`).join('')}
+  </div>
+
+  ${D.lang_expressive.length?`
+  <div class="pdf-sec-hd">Language Skills: Expressive</div>
+  <div class="pdf-body">${D.lang_expressive.map((e,i)=>`${i+1}. ${e}`).join('<br>')}</div>`:''}
+
+  ${D.lang_receptive.length?`
+  <div class="pdf-sec-hd">Language Skills: Receptive</div>
+  <div class="pdf-body">${D.lang_receptive.map((e,i)=>`${i+1}. ${e}`).join('<br>')}</div>`:''}
+
+  ${D.emotional?`<div class="pdf-sec-hd">Emotional & Behavioral Function</div><div class="pdf-body">${D.emotional}</div>`:''}
+
+  ${D.cognitive?`<div class="pdf-sec-hd">Cognitive & Perception</div>
+  <div class="pdf-body"><b>ระดับ:</b> <span class="${lvClass(D.cognitive)}">${D.cognitive}</span>${D.cognitive_detail?' — '+D.cognitive_detail:''}</div>`:''}
+
+  ${D.academic?`<div class="pdf-sec-hd">Academic — วิชาการ</div><div class="pdf-body">${D.academic}</div>`:''}
+
+  ${D.summary?`<div class="pdf-sec-hd">สรุปผลการประเมินโดยรวม</div><div class="pdf-body">${D.summary}</div>`:''}
+
+  ${D.recommendation?`<div class="pdf-sec-hd">สรุปและข้อเสนอแนะ (Recommendation)</div>
+  <div class="pdf-rec">${D.recommendation.replace(/\n/g,'<br>')}</div>`:''}
+
+  <div class="pdf-sig">
+    <div class="sig-line"></div>
+    <div style="font-size:11px;color:#3D5A80;">(${D.ot_name||'ผู้ประเมิน'})</div>
+    <div style="font-size:10px;color:#7B9AB2;">นักกิจกรรมบำบัด</div>
+  </div>
+
+  <div class="pdf-note-box">
+    * การประเมินทั้งหมดในครั้งนี้ เป็นเพียงการคัดกรองเบื้องต้นเท่านั้น ไม่ใช่การวินิจฉัยโรคแต่อย่างใด<br>
+    ในกรณีลงฝึก ตามงานวิจัยควรฝึกความถี่ 2-3 ครั้ง/สัปดาห์ ต่อเนื่องกัน 3 เดือนขึ้นไป
+  </div>
+</div>`;
+}
+
+/* ══════════════════════════════════════════
+   EXPORT FUNCTIONS
+══════════════════════════════════════════ */
+function downloadPDF(){
+  const btn=document.querySelector('button[onclick="downloadPDF()"]');
+  if(btn){btn.textContent='⏳ กำลังสร้าง...';btn.disabled=true;}
+  const area=document.getElementById('pdfOutput');
+  html2canvas(area,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false}).then(canvas=>{
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    const imgW=210,imgH=(canvas.height*imgW)/canvas.width;
+    let y=0; const pageH=297;
+    while(y<imgH){ if(y>0)pdf.addPage(); pdf.addImage(canvas.toDataURL('image/jpeg',.95),'JPEG',0,-y,imgW,imgH); y+=pageH; }
+    const fname=`RainyKids_Report_${D.name.replace(/\s/g,'_')}_${new Date().toLocaleDateString('th-TH').replace(/\//g,'-')}.pdf`;
+    pdf.save(fname);
+    if(btn){btn.textContent='✓ ดาวน์โหลดแล้ว';setTimeout(()=>{btn.textContent='⬇ ดาวน์โหลด PDF';btn.disabled=false;},2500);}
+  }).catch(()=>{
+    if(btn){btn.textContent='⬇ ดาวน์โหลด PDF';btn.disabled=false;}
+    alert('เกิดข้อผิดพลาด — ลองใช้ปุ่ม 🖨 พิมพ์แทนได้เลยค่ะ');
+  });
+}
+
+function printPDF(){ window.print(); }
+
+function copyLINE(){
+  const msg=`🌧 Rainy Kids — รายงานการประเมิน\n\nน้อง${D.nick||D.name} อายุ ${D.age||'–'} ปี\nวันที่ประเมิน: ${fmtDate(D.date_eval)}\nสาขา: ${D.branch}\nผล Denver II: ${D.denver_overall||'–'}\n\n${D.recommendation?'คำแนะนำ:\n'+D.recommendation:''}\n\nผู้ประเมิน: ${D.ot_name||'–'}`;
+  if(navigator.clipboard) navigator.clipboard.writeText(msg);
+  alert('คัดลอกข้อความ LINE เรียบร้อยแล้วค่ะ!');
+}
+
+function generatePDF(){ downloadPDF(); }
+
+function resetForm(){
+  Object.keys(D).forEach(k=>{ if(Array.isArray(D[k])) D[k]=[]; else D[k]=''; });
+  D.branch='ลำปาง'; D.assessment_type='ครั้งแรก';
+  step=0;
+  document.getElementById('pdfOutput').style.display='none';
+  document.getElementById('pdfOutput').innerHTML='';
+  document.getElementById('submitBar').style.display='flex';
+  document.getElementById('btnGenPDF').style.display='none';
+  renderStep();
+}
+
+/* ════════════════════════════════════════════════
+   DETAILED FORM — wrapper to open/close
+════════════════════════════════════════════════ */
+function openDetailedFormFull(){
+  document.getElementById('reportTypeModal').classList.remove('open');
+  // Pre-fill from active case
+  const c = activeCase;
+  if(c){
+    D.name    = c.name   || D.name;
+    D.nick    = c.nick   || D.nick;
+    D.age     = c.age    || D.age;
+    D.parent  = c.parent || D.parent;
+    D.phone   = c.phone  || D.phone;
+    D.reason  = c.reason || D.reason;  // used as background hint
+    D.branch  = (c.branch||'ลำปาง (LP)').split(' ')[0];
+  }
+  // Set today's date
+  if(!D.date_eval) D.date_eval = new Date().toISOString().split('T')[0];
+
+  df_step = 0;
+  document.getElementById('dfPdfOutput').style.display = 'none';
+  document.getElementById('dfPdfOutput').innerHTML = '';
+  document.getElementById('dfSubmitBar').style.display = 'flex';
+  document.getElementById('btnGenPDF').style.display = 'none';
+  document.getElementById('detailedFormView').classList.add('open');
+  df_renderStep();
+}
+
+function closeDetailedForm(){
+  document.getElementById('detailedFormView').classList.remove('open');
+}
+
+/* re-wire df_ prefixed navigation to call original functions with df_ prefix */
+let df_step = 0;
+const DF_TOTAL = 6;
+
+function df_renderStep(){
+  // Update system UI elements
+  document.getElementById('dfProgFill').style.width = Math.round((df_step/(DF_TOTAL-1))*100)+'%';
+  document.getElementById('dfProgLabel').textContent = 'ขั้นตอน '+(df_step+1)+'/'+DF_TOTAL+' — '+STEPS[df_step].icon+' '+STEPS[df_step].title;
+  document.getElementById('dfTopTitle').textContent = STEPS[df_step].title;
+
+  let dots='';
+  for(let i=0;i<DF_TOTAL;i++) dots+='<div style="width:'+(i===df_step?'24px':'8px')+';height:8px;border-radius:4px;background:'+(i===df_step?'var(--blue1)':i<df_step?'var(--blue2)':'var(--blue4)')+';transition:all .2s;"></div>';
+  document.getElementById('dfStepDots').innerHTML=dots;
+
+  document.getElementById('dfBtnPrev').style.display = df_step>0 ? '' : 'none';
+  const btnNext = document.getElementById('dfBtnNext');
+  btnNext.innerHTML = df_step===DF_TOTAL-1 ? '📄 สร้างใบสรุปผล' : 'ถัดไป →';
+
+  // Update banner
+  const nm = D.name||'ยังไม่ได้กรอกชื่อ';
+  document.getElementById('dfChildName').textContent = nm;
+  document.getElementById('dfChildAva').textContent = nm.replace(/ด\.[ชญ]\.|เด็กชาย|เด็กหญิง/g,'').trim()[0]||'?';
+  document.getElementById('dfChildSub').textContent = [D.age?'อายุ '+D.age+' ปี':'',D.branch||''].filter(Boolean).join(' • ')||'ใบสรุปผลละเอียด';
+
+  // Render form content
+  const fw = document.getElementById('dfFormWrap');
+  // Override formWrap and other IDs used by original renderStep
+  const _orig = document.getElementById('formWrap');
+  const _origProg = document.getElementById('progFill');
+  const _origLabel = document.getElementById('progLabel');
+
+  // Temporarily redirect to df elements
+  const tempDiv = document.createElement('div');
+  tempDiv.id = 'formWrap';
+
+  // Call original render functions but capture output to dfFormWrap
+  switch(df_step){
+    case 0: fw.innerHTML = renderStep0(); break;
+    case 1: fw.innerHTML = renderStep1(); break;
+    case 2: fw.innerHTML = renderStep2(); break;
+    case 3: fw.innerHTML = renderStep3(); break;
+    case 4: fw.innerHTML = renderStep4(); break;
+    case 5: fw.innerHTML = renderStep5(); break;
+  }
+
+  // Also sync to original updateUI elements hidden in background
+  document.getElementById('dfFormWrap').scrollTop=0;
+  document.getElementById('detailedFormView').scrollTo(0,0);
+}
+
+function df_nextStep(){
+  if(df_step < DF_TOTAL-1){ df_step++; df_renderStep(); }
+  else { df_buildAndShowPDF(); }
+}
+function df_prevStep(){
+  if(df_step>0){ df_step--; df_renderStep(); }
+}
+
+function df_buildAndShowPDF(){
+  const paper = buildPDFHTML();
+  const out = document.getElementById('dfPdfOutput');
+  out.style.display='block';
+  out.innerHTML = paper;
+  document.getElementById('dfFormWrap').innerHTML=`
+    <div style="text-align:center;padding:30px 20px;">
+      <div style="font-size:48px;margin-bottom:12px;">✅</div>
+      <div style="font-size:17px;font-weight:600;color:var(--blue1);margin-bottom:6px;">ใบสรุปผลละเอียดพร้อมแล้ว!</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:20px;">เลือกวิธีส่งออกด้านล่าง</div>
+      <div style="display:flex;flex-direction:column;gap:10px;max-width:280px;margin:0 auto;">
+        <button onclick="df_downloadPDF()" style="background:var(--blue1);color:#fff;border:none;border-radius:var(--radius-sm);padding:13px;font-family:Sarabun;font-size:15px;font-weight:600;cursor:pointer;">⬇ ดาวน์โหลด PDF</button>
+        <button onclick="window.print()" style="background:#fff;color:var(--blue1);border:1.5px solid var(--blue1);border-radius:var(--radius-sm);padding:12px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;">🖨 พิมพ์</button>
+        <button onclick="df_copyLINE()" style="background:#FFF8DC;color:#7a5c00;border:1.5px solid #FFD54D;border-radius:var(--radius-sm);padding:12px;font-family:Sarabun;font-size:14px;font-weight:600;cursor:pointer;">📤 คัดลอก LINE</button>
+        <button onclick="closeDetailedForm()" style="background:#fff;color:var(--text3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;font-family:Sarabun;font-size:13px;cursor:pointer;">← กลับไปหน้าเคส</button>
+      </div>
+    </div>`;
+  document.getElementById('dfSubmitBar').style.display='none';
+  document.getElementById('btnGenPDF').style.display='flex';
+}
+
+function df_downloadPDF(){
+  const btn=document.querySelector('button[onclick="df_downloadPDF()"]');
+  if(btn){btn.textContent='⏳ กำลังสร้าง...';btn.disabled=true;}
+  const area=document.getElementById('dfPdfOutput');
+  html2canvas(area,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false}).then(canvas=>{
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    const imgW=210,imgH=(canvas.height*imgW)/canvas.width;
+    let y=0;const pageH=297;
+    while(y<imgH){if(y>0)pdf.addPage();pdf.addImage(canvas.toDataURL('image/jpeg',.95),'JPEG',0,-y,imgW,imgH);y+=pageH;}
+    const fname='RainyKids_Detailed_'+(D.name||'report').replace(/\s/g,'_')+'_'+new Date().toLocaleDateString('th-TH').replace(/\//g,'-')+'.pdf';
+    pdf.save(fname);
+    if(btn){btn.textContent='✓ โหลดแล้ว!';setTimeout(()=>{btn.textContent='⬇ ดาวน์โหลด PDF';btn.disabled=false;},2500);}
+  }).catch(()=>{if(btn){btn.textContent='⬇ ดาวน์โหลด PDF';btn.disabled=false;}window.print();});
+}
+
+function df_copyLINE(){
+  const msg='🌧 Rainy Kids — รายงานการประเมินทางกิจกรรมบำบัด\n\nน้อง'+(D.nick||D.name)+' อายุ '+(D.age||'–')+' ปี\nวันที่ประเมิน: '+fmtDate(D.date_eval)+'\nสาขา: '+D.branch+'\nผล Denver II: '+(D.denver_overall||'–')+'\n\n'+(D.recommendation?'คำแนะนำ:\n'+D.recommendation:'')+'\n\nผู้ประเมิน: '+(D.ot_name||'–');
+  if(navigator.clipboard)navigator.clipboard.writeText(msg);
+  alert('คัดลอกข้อความ LINE เรียบร้อยแล้วค่ะ!');
+}
+/* END DETAILED FORM WRAPPER */
+
+</script>
+</body>
+</html>
